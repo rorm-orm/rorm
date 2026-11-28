@@ -64,4 +64,56 @@ async fn sqlite_roundtrip() {
     }
 }
 
+#[tokio::test]
+async fn sqlite_update_keyword_table() {
+    let db = sqlite_in_memory((Group,)).await.unwrap();
+
+    rorm::insert(&db, Group)
+        .return_nothing()
+        .bulk([
+            Group {
+                id: 1,
+                name: "a".to_string(),
+            },
+            Group {
+                id: 2,
+                name: "b".to_string(),
+            },
+        ])
+        .await
+        .unwrap();
+
+    let affected = rorm::update(&db, Group)
+        .set(Group.name, "c".to_string())
+        .condition(Group.id.equals(1))
+        .await
+        .unwrap();
+    assert_eq!(affected, 1);
+
+    let mut groups = rorm::query(&db, Group).all().await.unwrap();
+    groups.sort_by_key(|group| group.id);
+    assert_eq!(
+        groups,
+        [
+            Group {
+                id: 1,
+                name: "c".to_string(),
+            },
+            Group {
+                id: 2,
+                name: "b".to_string(),
+            },
+        ]
+    );
+
+    /// Its table name `group` is an SQL keyword
+    #[derive(Model, Debug, Eq, PartialEq)]
+    struct Group {
+        #[rorm(primary_key)]
+        id: i64,
+        #[rorm(max_length = 255)]
+        name: String,
+    }
+}
+
 const UNEXPECTED_NULL: &str = "Column Position(0) is `NULL`; try decoding as `Option`";

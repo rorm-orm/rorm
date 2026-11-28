@@ -126,7 +126,7 @@ impl<'until_build, 'post_build> Update<'until_build, 'post_build>
                     )));
                 }
                 let mut s = format!(
-                    "UPDATE {}{} SET ",
+                    "UPDATE {}\"{}\" SET ",
                     match d.on_conflict {
                         OnConflict::ABORT => "OR ABORT ",
                         OnConflict::ROLLBACK => "OR ROLLBACK ",

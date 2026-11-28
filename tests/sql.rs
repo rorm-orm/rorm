@@ -107,6 +107,23 @@ fn main() {
     );
 }
 
+#[test]
+#[cfg(feature = "all-drivers")]
+fn sqlite_update() {
+    custom_panic_hook();
+
+    let sql = get_sql(DBImpl::SQLite, |db| {
+        rorm::update(db, Pixel)
+            .set(Pixel.pos.x, 0)
+            .set(Pixel.color, Color::default())
+            .condition(Pixel.id.equals(0))
+    });
+    assert_eq!(
+        sql,
+        r#"UPDATE OR ABORT "px" SET "pos_x" = ?, "color_r" = ?, "color_g" = ?, "color_b" = ? WHERE ("px".id = ?);"#
+    );
+}
+
 fn custom_panic_hook() {
     let old_hook = panic::take_hook();
     panic::set_hook(Box::new(move |info| {

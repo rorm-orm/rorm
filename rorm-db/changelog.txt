@@ -7,3 +7,5 @@ Since 0.13.1
 - Redesigned `Executor` trait
     - Removed query strategy indirection
     - Replaced `execute` method with many `fetch_...` methods
+- Fixed SQLite's UPDATE statement not quoting its table name
+    Updates on tables whose name is an SQL keyword (e.g. `group`) failed with a syntax error.
