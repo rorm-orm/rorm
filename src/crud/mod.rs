@@ -12,3 +12,18 @@ pub mod insert;
 pub mod query;
 pub mod selector;
 pub mod update;
+
+use rorm_db::database::{JoinTable, Joins};
+
+use crate::internal::field::SingleColumnField;
+use crate::model::Model;
+
+/// Bundles the tables joined by a [`delete`]'s or [`update`]'s condition with `M`'s primary key
+///
+/// Returns `None` if there are no tables to join.
+fn condition_joins<'a, M: Model>(tables: &'a [JoinTable<'a, 'a>]) -> Option<Joins<'a>> {
+    (!tables.is_empty()).then(|| Joins {
+        primary_key: M::Primary::EFFECTIVE_NAME.as_str(),
+        tables,
+    })
+}

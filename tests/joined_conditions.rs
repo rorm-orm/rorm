@@ -16,7 +16,7 @@ use rorm::db::sql::join_table::JoinType;
 use rorm::db::sql::value::Value;
 use rorm::prelude::*;
 use rorm::testing::ModelSelection;
-use rorm::{delete, insert, or, query, update, Database};
+use rorm::{and, delete, insert, or, query, update, Database};
 use rorm_db::Executor;
 
 use crate::common::forum::{Comment, Post, Thread, User};
@@ -60,10 +60,12 @@ macro_rules! test_all_databases {
 test_all_databases! {
     delete_multi_step_path,
     delete_back_ref_counts_target_rows,
+    delete_mixed_own_and_joined_condition,
     delete_null_foreign_key_never_matches,
     delete_in_transaction,
     update_multi_step_path,
     update_back_ref_counts_target_rows,
+    update_mixed_own_and_joined_condition,
     update_null_foreign_key_never_matches,
     update_in_transaction,
     rorm_db_delete_left_join_matches_null_foreign_key,
@@ -90,6 +92,19 @@ async fn delete_back_ref_counts_target_rows(db: Database) {
         .unwrap();
     assert_eq!(deleted, 2);
     assert_eq!(thread_ids(&db).await, [3]);
+}
+
+async fn delete_mixed_own_and_joined_condition(db: Database) {
+    // The title matches posts 2, 3 and 4, the thread's name posts 1, 2 and 3
+    let deleted = delete(&db, Post)
+        .condition(and!(
+            Post.title.equals("match"),
+            Post.thread.name.equals("rust")
+        ))
+        .await
+        .unwrap();
+    assert_eq!(deleted, 2);
+    assert_eq!(post_ids(&db).await, [1, 4, 5]);
 }
 
 /// Relation paths are joined INNER,
@@ -140,6 +155,23 @@ async fn update_back_ref_counts_target_rows(db: Database) {
         .unwrap();
     assert_eq!(updated, 2);
     assert_eq!(thread_names(&db).await, ["matched", "matched", "music"]);
+}
+
+async fn update_mixed_own_and_joined_condition(db: Database) {
+    // The title matches posts 2, 3 and 4, the thread's name posts 1, 2 and 3
+    let updated = update(&db, Post)
+        .set(Post.title, "updated".to_string())
+        .condition(and!(
+            Post.title.equals("match"),
+            Post.thread.name.equals("rust")
+        ))
+        .await
+        .unwrap();
+    assert_eq!(updated, 2);
+    assert_eq!(
+        post_titles(&db).await,
+        ["hello", "updated", "updated", "match", "other"]
+    );
 }
 
 /// Relation paths are joined INNER,

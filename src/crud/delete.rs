@@ -3,13 +3,12 @@
 use std::marker::PhantomData;
 
 use rorm_db::database;
-use rorm_db::database::Joins;
 use rorm_db::error::Error;
 use rorm_db::executor::Executor;
 
 use crate::conditions::{Condition, DynamicCollection};
+use crate::crud::condition_joins;
 use crate::crud::selector::Selector;
-use crate::internal::field::SingleColumnField;
 use crate::internal::patch::{IntoPatchCow, PatchCow};
 use crate::internal::query_context::QueryContext;
 use crate::model::{Identifiable, Model};
@@ -165,14 +164,10 @@ where
         let condition_index = context.add_condition(&condition);
         let condition = context.get_condition(condition_index);
         let joins = context.get_joins();
-        let primary_key = M::Primary::EFFECTIVE_NAME;
         database::delete(
             self.executor,
             M::TABLE,
-            (!joins.is_empty()).then(|| Joins {
-                primary_key: primary_key.as_str(),
-                tables: &joins,
-            }),
+            condition_joins::<M>(&joins),
             Some(&condition),
         )
         .await

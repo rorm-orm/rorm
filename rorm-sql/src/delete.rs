@@ -1,7 +1,7 @@
 use std::fmt::Write;
 
 use crate::conditional::{BuildCondition, Condition};
-use crate::join_table::{JoinTableImpl, JoinedTarget};
+use crate::join_table::{JoinTableImpl, JoinedTarget, Joins};
 use crate::{DBImpl, Value};
 
 /**
@@ -74,9 +74,8 @@ pub struct DeleteData<'until_build, 'post_query> {
     pub(crate) model: &'until_build str,
     pub(crate) lookup: Vec<Value<'post_query>>,
     pub(crate) where_clause: Option<&'until_build Condition<'post_query>>,
-    pub(crate) joins: &'until_build [JoinTableImpl<'until_build, 'post_query>],
-    /// Only used if `joins` is not empty, which requires `join_tables` to have set it
-    pub(crate) primary_key: &'until_build str,
+    /// `None` if `join_tables` wasn't called or was called with an empty slice
+    pub(crate) joins: Option<Joins<'until_build, 'post_query>>,
 }
 
 /**
@@ -118,15 +117,9 @@ impl<'until_build, 'post_query> Delete<'until_build, 'post_query>
     ) -> Self {
         match self {
             #[cfg(feature = "sqlite")]
-            DeleteImpl::SQLite(ref mut data) => {
-                data.primary_key = primary_key;
-                data.joins = joins;
-            }
+            DeleteImpl::SQLite(ref mut data) => data.joins = Joins::new(primary_key, joins),
             #[cfg(feature = "postgres")]
-            DeleteImpl::Postgres(ref mut data) => {
-                data.primary_key = primary_key;
-                data.joins = joins;
-            }
+            DeleteImpl::Postgres(ref mut data) => data.joins = Joins::new(primary_key, joins),
         };
         self
     }
@@ -135,7 +128,7 @@ impl<'until_build, 'post_query> Delete<'until_build, 'post_query>
         match self {
             #[cfg(feature = "sqlite")]
             DeleteImpl::SQLite(mut d) => {
-                let target = JoinedTarget::new(d.model, d.primary_key, d.joins);
+                let target = JoinedTarget::new(d.model, d.joins);
                 let mut s = String::from("DELETE FROM ");
                 target.write_target(&mut s);
 
@@ -167,7 +160,7 @@ impl<'until_build, 'post_query> Delete<'until_build, 'post_query>
             }
             #[cfg(feature = "postgres")]
             DeleteImpl::Postgres(mut d) => {
-                let target = JoinedTarget::new(d.model, d.primary_key, d.joins);
+                let target = JoinedTarget::new(d.model, d.joins);
                 let mut s = String::from("DELETE FROM ");
                 target.write_target(&mut s);
 
@@ -202,26 +195,18 @@ impl<'until_build, 'post_query> Delete<'until_build, 'post_query>
 
 #[cfg(test)]
 mod test {
-    use crate::conditional::{BinaryExpression, BinaryOperator, Condition};
+    use crate::conditional::Condition;
     use crate::delete::Delete;
+    use crate::join_table::JoinTableData;
     use crate::test_util::{
-        cross_join, inner_and_left_joins, join_tables, left_join_editor, left_join_editor_as,
-        right_and_full_joins, values_in_join_conditions, Join,
+        column, cross_join, equals, inner_and_left_joins, join_tables, left_join_editor,
+        left_join_editor_as, right_and_full_joins, value, values_in_join_conditions,
     };
     use crate::value::Value;
     use crate::DBImpl;
 
     fn empty_joins_are_no_joins(dialect: DBImpl) {
-        let condition = Condition::BinaryCondition(BinaryExpression {
-            operator: BinaryOperator::Equals,
-            values: Box::new([
-                Condition::Value(Value::Column {
-                    table_name: Some("post"),
-                    column_name: "id",
-                }),
-                Condition::Value(Value::I64(1)),
-            ]),
-        });
+        let condition = equals(column("post", "id"), value(Value::I64(1)));
 
         assert_eq!(
             dialect.delete("post").join_tables("id", &[]).build(),
@@ -250,12 +235,12 @@ mod test {
     }
 
     /// Builds `DELETE FROM <table>` joining `joins` with primary key `id`
-    fn delete<'a>(
+    fn delete<'a, 'post_query>(
         dialect: DBImpl,
         table_name: &'a str,
-        joins: &'a [Join<'a>],
-        where_clause: Option<&'a Condition<'a>>,
-    ) -> (String, Vec<Value<'a>>) {
+        joins: &'a [JoinTableData<'a, 'post_query>],
+        where_clause: Option<&'a Condition<'post_query>>,
+    ) -> (String, Vec<Value<'post_query>>) {
         let joins = join_tables(dialect, joins);
         let mut delete = dialect.delete(table_name).join_tables("id", &joins);
         if let Some(where_clause) = where_clause {
@@ -400,6 +385,24 @@ mod test {
         assert_eq!(
             delete(DBImpl::SQLite, "__target", &joins, None).0,
             r#"DELETE FROM "__target" AS "__target_1" WHERE EXISTS (SELECT 1 FROM "__target" LEFT JOIN "user" AS a ON ("a".id = "__target".editor) WHERE "__target_1"."id" = "__target"."id");"#,
+        );
+    }
+
+    /// Prepared-statement caches rely on the same input producing the same statement
+    #[test]
+    fn self_join_form_is_deterministic() {
+        let joins = [left_join_editor_as("post", "__target")];
+        let (_, condition) = left_join_editor();
+
+        #[cfg(feature = "postgres")]
+        assert_eq!(
+            delete(DBImpl::Postgres, "post", &joins, Some(&condition)),
+            delete(DBImpl::Postgres, "post", &joins, Some(&condition)),
+        );
+        #[cfg(feature = "sqlite")]
+        assert_eq!(
+            delete(DBImpl::SQLite, "post", &joins, Some(&condition)),
+            delete(DBImpl::SQLite, "post", &joins, Some(&condition)),
         );
     }
 

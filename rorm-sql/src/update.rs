@@ -6,7 +6,7 @@ use crate::db_specific::postgres;
 #[cfg(feature = "sqlite")]
 use crate::db_specific::sqlite;
 use crate::error::Error;
-use crate::join_table::{JoinTableImpl, JoinedTarget};
+use crate::join_table::{JoinTableImpl, JoinedTarget, Joins};
 use crate::value::NullType;
 use crate::{DBImpl, OnConflict, Value};
 
@@ -99,9 +99,8 @@ pub struct UpdateData<'until_build, 'post_build> {
     pub(crate) on_conflict: OnConflict,
     pub(crate) updates: Vec<(&'until_build str, Value<'post_build>)>,
     pub(crate) where_clause: Option<&'until_build Condition<'post_build>>,
-    pub(crate) joins: &'until_build [JoinTableImpl<'until_build, 'post_build>],
-    /// Only used if `joins` is not empty, which requires `join_tables` to have set it
-    pub(crate) primary_key: &'until_build str,
+    /// `None` if `join_tables` wasn't called or was called with an empty slice
+    pub(crate) joins: Option<Joins<'until_build, 'post_build>>,
     pub(crate) lookup: Vec<Value<'post_build>>,
 }
 
@@ -168,15 +167,9 @@ impl<'until_build, 'post_build> Update<'until_build, 'post_build>
     ) -> Self {
         match self {
             #[cfg(feature = "sqlite")]
-            UpdateImpl::SQLite(ref mut d) => {
-                d.primary_key = primary_key;
-                d.joins = joins;
-            }
+            UpdateImpl::SQLite(ref mut d) => d.joins = Joins::new(primary_key, joins),
             #[cfg(feature = "postgres")]
-            UpdateImpl::Postgres(ref mut d) => {
-                d.primary_key = primary_key;
-                d.joins = joins;
-            }
+            UpdateImpl::Postgres(ref mut d) => d.joins = Joins::new(primary_key, joins),
         };
         self
     }
@@ -190,7 +183,7 @@ impl<'until_build, 'post_build> Update<'until_build, 'post_build>
                         "There must be at least one update in an UPDATE statement",
                     )));
                 }
-                let target = JoinedTarget::new(d.model, d.primary_key, d.joins);
+                let target = JoinedTarget::new(d.model, d.joins);
                 let mut s = format!(
                     "UPDATE {}",
                     match d.on_conflict {
@@ -248,7 +241,7 @@ impl<'until_build, 'post_build> Update<'until_build, 'post_build>
                         "There must be at least one update in an UPDATE statement",
                     )));
                 }
-                let target = JoinedTarget::new(d.model, d.primary_key, d.joins);
+                let target = JoinedTarget::new(d.model, d.joins);
                 let mut s = String::from("UPDATE ");
                 target.write_target(&mut s);
                 write!(s, " SET ").unwrap();
@@ -299,31 +292,22 @@ impl<'until_build, 'post_build> Update<'until_build, 'post_build>
 
 #[cfg(test)]
 mod test {
-    #[cfg(feature = "sqlite")]
-    use std::borrow::Cow;
-
-    use crate::conditional::{BinaryExpression, BinaryOperator, Condition};
+    use crate::conditional::Condition;
+    use crate::join_table::JoinTableData;
     #[cfg(feature = "sqlite")]
     use crate::join_table::JoinType;
+    #[cfg(feature = "sqlite")]
+    use crate::test_util::join;
     use crate::test_util::{
-        cross_join, inner_and_left_joins, join_tables, left_join_editor, left_join_editor_as,
-        right_and_full_joins, values_in_join_conditions, Join,
+        column, cross_join, equals, inner_and_left_joins, join_tables, left_join_editor,
+        left_join_editor_as, right_and_full_joins, value, values_in_join_conditions,
     };
     use crate::update::Update;
     use crate::value::Value;
     use crate::DBImpl;
 
     fn empty_joins_are_no_joins(dialect: DBImpl) {
-        let condition = Condition::BinaryCondition(BinaryExpression {
-            operator: BinaryOperator::Equals,
-            values: Box::new([
-                Condition::Value(Value::Column {
-                    table_name: Some("post"),
-                    column_name: "id",
-                }),
-                Condition::Value(Value::I64(1)),
-            ]),
-        });
+        let condition = equals(column("post", "id"), value(Value::I64(1)));
         let update = || {
             dialect
                 .update("post")
@@ -370,12 +354,12 @@ mod test {
     }
 
     /// Builds `UPDATE <table> SET "title" = 'new'` joining `joins` with primary key `id`
-    fn update<'a>(
+    fn update<'a, 'post_query>(
         dialect: DBImpl,
         table_name: &'a str,
-        joins: &'a [Join<'a>],
-        where_clause: Option<&'a Condition<'a>>,
-    ) -> (String, Vec<Value<'a>>) {
+        joins: &'a [JoinTableData<'a, 'post_query>],
+        where_clause: Option<&'a Condition<'post_query>>,
+    ) -> (String, Vec<Value<'post_query>>) {
         let joins = join_tables(dialect, joins);
         let mut update = dialect
             .update(table_name)
@@ -532,6 +516,24 @@ mod test {
         );
     }
 
+    /// Prepared-statement caches rely on the same input producing the same statement
+    #[test]
+    fn self_join_form_is_deterministic() {
+        let joins = [left_join_editor_as("post", "__target")];
+        let (_, condition) = left_join_editor();
+
+        #[cfg(feature = "postgres")]
+        assert_eq!(
+            update(DBImpl::Postgres, "post", &joins, Some(&condition)),
+            update(DBImpl::Postgres, "post", &joins, Some(&condition)),
+        );
+        #[cfg(feature = "sqlite")]
+        assert_eq!(
+            update(DBImpl::SQLite, "post", &joins, Some(&condition)),
+            update(DBImpl::SQLite, "post", &joins, Some(&condition)),
+        );
+    }
+
     /// Unquoted aliases are folded to lowercase by Postgres
     #[test]
     fn target_alias_ignores_ascii_case() {
@@ -553,22 +555,13 @@ mod test {
     #[cfg(feature = "sqlite")]
     #[test]
     fn joins_keep_rollback_sqlite() {
-        let column = |table_name, column_name| {
-            Condition::Value(Value::Column {
-                table_name: Some(table_name),
-                column_name,
-            })
-        };
-        let join_condition = Condition::BinaryCondition(BinaryExpression {
-            operator: BinaryOperator::Equals,
-            values: Box::new([column("a", "id"), column("post", "thread")]),
-        });
-        let joins = [DBImpl::SQLite.join_table(
+        let joins = [join(
             JoinType::Join,
             "thread",
             "a",
-            Cow::Borrowed(&join_condition),
+            equals(column("a", "id"), column("post", "thread")),
         )];
+        let joins = join_tables(DBImpl::SQLite, &joins);
 
         assert_eq!(
             DBImpl::SQLite

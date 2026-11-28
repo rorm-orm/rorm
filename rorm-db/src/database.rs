@@ -56,16 +56,15 @@ pub struct Joins<'a> {
     pub tables: &'a [JoinTable<'a, 'a>],
 }
 
-/// Maps the tables of an optional [`Joins`] onto `dialect`
+/// Maps join tables onto `dialect`
 ///
 /// The conditions are borrowed, not cloned.
-fn dialect_join_tables<'a: 'p, 'p>(
+fn dialect_join_tables<'p>(
     dialect: DBImpl,
-    joins: Option<Joins<'a>>,
+    tables: &'p [JoinTable<'_, '_>],
 ) -> Vec<JoinTableImpl<'p, 'p>> {
-    joins
+    tables
         .iter()
-        .flat_map(|joins| joins.tables)
         .map(|j| {
             dialect.join_table(
                 j.join_type,
@@ -219,17 +218,7 @@ pub fn query<'exe, 'data, Q: QueryType<'exe>>(
             )
         })
         .collect();
-    let joins: Vec<_> = joins
-        .iter()
-        .map(|j| {
-            executor.dialect().join_table(
-                j.join_type,
-                j.table_name,
-                j.join_alias,
-                j.join_condition.clone(),
-            )
-        })
-        .collect();
+    let joins = dialect_join_tables(executor.dialect(), joins);
     let mut q = executor
         .dialect()
         .select(&columns, model, &joins, order_by_clause);
@@ -400,7 +389,7 @@ pub async fn delete<'post_build>(
     joins: Option<Joins<'_>>,
     condition: Option<&conditional::Condition<'post_build>>,
 ) -> Result<u64, Error> {
-    let join_tables = dialect_join_tables(executor.dialect(), joins);
+    let join_tables = dialect_join_tables(executor.dialect(), joins.map_or(&[], |j| j.tables));
 
     let mut q = executor.dialect().delete(model);
     if let Some(joins) = joins {
@@ -437,7 +426,7 @@ pub async fn update<'post_build>(
     joins: Option<Joins<'_>>,
     condition: Option<&conditional::Condition<'post_build>>,
 ) -> Result<u64, Error> {
-    let join_tables = dialect_join_tables(executor.dialect(), joins);
+    let join_tables = dialect_join_tables(executor.dialect(), joins.map_or(&[], |j| j.tables));
 
     let mut stmt = executor.dialect().update(model);
 

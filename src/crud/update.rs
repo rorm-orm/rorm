@@ -3,16 +3,16 @@
 use std::marker::PhantomData;
 
 use rorm_db::database;
-use rorm_db::database::Joins;
 use rorm_db::error::Error;
 use rorm_db::executor::Executor;
 
 use crate::conditions::{Condition, DynamicCollection, Value};
+use crate::crud::condition_joins;
 use crate::crud::selector::Selector;
 use crate::fields::proxy::{FieldProxy, FieldProxyImpl};
 use crate::fields::traits::FieldType;
 use crate::fields::utils::column_name::ColumnName;
-use crate::internal::field::{Field, SingleColumnField};
+use crate::internal::field::Field;
 use crate::internal::patch::{IntoPatchCow, PatchCow};
 use crate::internal::query_context::QueryContext;
 use crate::model::Identifiable;
@@ -331,15 +331,11 @@ where
         let condition_index = context.add_condition(&condition);
         let condition = context.get_condition(condition_index);
         let joins = context.get_joins();
-        let primary_key = M::Primary::EFFECTIVE_NAME;
         database::update(
             self.executor,
             M::TABLE,
             &columns,
-            (!joins.is_empty()).then(|| Joins {
-                primary_key: primary_key.as_str(),
-                tables: &joins,
-            }),
+            condition_joins::<M>(&joins),
             Some(&condition),
         )
         .await

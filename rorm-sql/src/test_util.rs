@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 
 use crate::conditional::{BinaryExpression, BinaryOperator, Condition};
-use crate::join_table::{JoinTableImpl, JoinType};
+use crate::join_table::{JoinTableData, JoinTableImpl, JoinType};
 use crate::value::Value;
 use crate::DBImpl;
 
@@ -28,12 +28,27 @@ pub(crate) fn equals<'a>(lhs: Condition<'a>, rhs: Condition<'a>) -> Condition<'a
     })
 }
 
-/// Dialect independent description of a join: type, table name, alias and condition
-pub(crate) type Join<'a> = (JoinType, &'a str, &'a str, Condition<'a>);
+/// `<join_type> "<table_name>" AS <join_alias> ON <join_condition>`
+pub(crate) fn join<'a>(
+    join_type: JoinType,
+    table_name: &'a str,
+    join_alias: &'a str,
+    join_condition: Condition<'a>,
+) -> JoinTableData<'a, 'a> {
+    JoinTableData {
+        join_type,
+        table_name,
+        join_alias,
+        join_condition: Cow::Owned(join_condition),
+    }
+}
 
 /// `LEFT JOIN "user" AS <alias> ON ("<alias>".id = "<table_name>".editor)`
-pub(crate) fn left_join_editor_as<'a>(table_name: &'a str, alias: &'a str) -> Join<'a> {
-    (
+pub(crate) fn left_join_editor_as<'a>(
+    table_name: &'a str,
+    alias: &'a str,
+) -> JoinTableData<'a, 'a> {
+    join(
         JoinType::LeftJoin,
         "user",
         alias,
@@ -42,7 +57,7 @@ pub(crate) fn left_join_editor_as<'a>(table_name: &'a str, alias: &'a str) -> Jo
 }
 
 /// `"post" LEFT JOIN "user" AS a` (the post's editor) and `a.name = 'bob' OR post.id = 3`
-pub(crate) fn left_join_editor() -> ([Join<'static>; 1], Condition<'static>) {
+pub(crate) fn left_join_editor() -> ([JoinTableData<'static, 'static>; 1], Condition<'static>) {
     (
         [left_join_editor_as("post", "a")],
         Condition::Disjunction(vec![
@@ -53,15 +68,15 @@ pub(crate) fn left_join_editor() -> ([Join<'static>; 1], Condition<'static>) {
 }
 
 /// `"post" RIGHT JOIN "thread" AS a FULL JOIN "user" AS b` (the post's thread and editor)
-pub(crate) fn right_and_full_joins() -> [Join<'static>; 2] {
+pub(crate) fn right_and_full_joins() -> [JoinTableData<'static, 'static>; 2] {
     [
-        (
+        join(
             JoinType::RightJoin,
             "thread",
             "a",
             equals(column("a", "id"), column("post", "thread")),
         ),
-        (
+        join(
             JoinType::FullJoin,
             "user",
             "b",
@@ -71,9 +86,9 @@ pub(crate) fn right_and_full_joins() -> [Join<'static>; 2] {
 }
 
 /// `"post" JOIN "thread" AS a LEFT JOIN "user" AS b` (the post's thread and editor)
-pub(crate) fn inner_and_left_joins() -> [Join<'static>; 2] {
+pub(crate) fn inner_and_left_joins() -> [JoinTableData<'static, 'static>; 2] {
     [
-        (
+        join(
             JoinType::Join,
             "thread",
             "a",
@@ -84,8 +99,8 @@ pub(crate) fn inner_and_left_joins() -> [Join<'static>; 2] {
 }
 
 /// `"post" CROSS JOIN "thread" AS a` with a join condition
-pub(crate) fn cross_join() -> [Join<'static>; 1] {
-    [(
+pub(crate) fn cross_join() -> [JoinTableData<'static, 'static>; 1] {
+    [join(
         JoinType::CrossJoin,
         "thread",
         "a",
@@ -95,10 +110,11 @@ pub(crate) fn cross_join() -> [Join<'static>; 1] {
 
 /// `"post" LEFT JOIN "user" AS a JOIN "thread" AS b` (the post's editor and thread)
 /// with the values `'bob'` and `'rust'` in their join conditions and `post.id = 3`
-pub(crate) fn values_in_join_conditions() -> ([Join<'static>; 2], Condition<'static>) {
+pub(crate) fn values_in_join_conditions(
+) -> ([JoinTableData<'static, 'static>; 2], Condition<'static>) {
     (
         [
-            (
+            join(
                 JoinType::LeftJoin,
                 "user",
                 "a",
@@ -107,7 +123,7 @@ pub(crate) fn values_in_join_conditions() -> ([Join<'static>; 2], Condition<'sta
                     equals(column("a", "name"), value(Value::String("bob"))),
                 ]),
             ),
-            (
+            join(
                 JoinType::Join,
                 "thread",
                 "b",
@@ -122,18 +138,18 @@ pub(crate) fn values_in_join_conditions() -> ([Join<'static>; 2], Condition<'sta
 }
 
 /// Maps joins onto `dialect`
-pub(crate) fn join_tables<'a>(
+pub(crate) fn join_tables<'a, 'post_query>(
     dialect: DBImpl,
-    joins: &'a [Join<'a>],
-) -> Vec<JoinTableImpl<'a, 'a>> {
+    joins: &'a [JoinTableData<'a, 'post_query>],
+) -> Vec<JoinTableImpl<'a, 'post_query>> {
     joins
         .iter()
-        .map(|(join_type, table_name, join_alias, join_condition)| {
+        .map(|join| {
             dialect.join_table(
-                *join_type,
-                table_name,
-                join_alias,
-                Cow::Borrowed(join_condition),
+                join.join_type,
+                join.table_name,
+                join.join_alias,
+                Cow::Borrowed(&*join.join_condition),
             )
         })
         .collect()

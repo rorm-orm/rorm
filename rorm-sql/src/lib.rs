@@ -392,8 +392,7 @@ impl DBImpl {
             model: table_name,
             lookup: vec![],
             where_clause: None,
-            joins: &[],
-            primary_key: "",
+            joins: None,
         };
         match self {
             #[cfg(feature = "sqlite")]
@@ -422,8 +421,7 @@ impl DBImpl {
             on_conflict: OnConflict::ABORT,
             updates: vec![],
             where_clause: None,
-            joins: &[],
-            primary_key: "",
+            joins: None,
             lookup: vec![],
         };
         match self {
