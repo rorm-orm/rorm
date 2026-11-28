@@ -89,6 +89,14 @@ jobs:
         with:
           tool: cargo-nextest
 
+      # `rorm::testing::postgres_tmp_dir` needs `initdb`, `postgres` and `pg_ctl`.
+      # The runner image ships postgres, but not in the `PATH`.
+      - name: Put postgres binaries in PATH
+        run: |
+          bindir="$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -n 1)"
+          test -x "$bindir/initdb" -a -x "$bindir/postgres" -a -x "$bindir/pg_ctl"
+          echo "$bindir" >> "$GITHUB_PATH"
+
       - name: Run cargo nextest
         run: cargo nextest run --profile ci --workspace
 

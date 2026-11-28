@@ -3,11 +3,13 @@
 use std::marker::PhantomData;
 
 use rorm_db::database;
+use rorm_db::database::Joins;
 use rorm_db::error::Error;
 use rorm_db::executor::Executor;
 
 use crate::conditions::{Condition, DynamicCollection};
 use crate::crud::selector::Selector;
+use crate::internal::field::SingleColumnField;
 use crate::internal::patch::{IntoPatchCow, PatchCow};
 use crate::internal::query_context::QueryContext;
 use crate::model::{Identifiable, Model};
@@ -135,19 +137,49 @@ where
     }
 
     /// Delete all rows matching a condition
+    ///
+    /// The condition may use relation paths through `ForeignModel`, `Option<ForeignModel>`
+    /// and `BackRef` fields over any number of steps, the same as in [`query`](crate::query).
+    /// A path through a `BackRef` means "there exists a related row matching".
+    /// The returned number counts the deleted rows, not the joined ones.
+    ///
+    /// Like in `query`, the related tables are joined INNER.
+    /// Therefore, **a row whose foreign key is `NULL` never matches a condition using that path,
+    /// even inside `or!`**:
+    ///
+    /// ```no_run
+    /// # use rorm::{Database, delete, or};
+    /// # use rorm::prelude::*;
+    /// # #[derive(Model)] pub struct User { #[rorm(id)] id: i64, #[rorm(max_length = 255)] name: String, }
+    /// # #[derive(Model)] pub struct Post { #[rorm(id)] id: i64, editor: Option<ForeignModel<User>>, }
+    /// pub async fn delete_bobs_posts_and_post_5(db: &Database) {
+    ///     // Doesn't delete post 5 if it has no editor!
+    ///     delete(db, Post)
+    ///         .condition(or!(Post.editor.name.equals("bob"), Post.id.equals(5)))
+    ///         .await
+    ///         .unwrap();
+    /// }
+    /// ```
     pub async fn condition<'c, C: Condition<'c>>(self, condition: C) -> Result<u64, Error> {
         let mut context = QueryContext::new();
         let condition_index = context.add_condition(&condition);
+        let condition = context.get_condition(condition_index);
+        let joins = context.get_joins();
+        let primary_key = M::Primary::EFFECTIVE_NAME;
         database::delete(
             self.executor,
             M::TABLE,
-            Some(&context.get_condition(condition_index)),
+            (!joins.is_empty()).then(|| Joins {
+                primary_key: primary_key.as_str(),
+                tables: &joins,
+            }),
+            Some(&condition),
         )
         .await
     }
 
     /// Delete all rows
     pub async fn all(self) -> Result<u64, Error> {
-        database::delete(self.executor, M::TABLE, None).await
+        database::delete(self.executor, M::TABLE, None, None).await
     }
 }

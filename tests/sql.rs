@@ -9,7 +9,12 @@ use std::future::Future;
 use std::panic;
 use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 use std::pin::pin;
+use std::sync::Once;
 use std::task::{Context, Waker};
+
+use crate::common::forum::{Comment, Post, Thread};
+
+mod common;
 
 #[derive(Model, Default)] // Default has no meaning and is for easier insert test
 #[rorm(rename = "px")]
@@ -124,13 +129,88 @@ fn sqlite_update() {
     );
 }
 
+#[test]
+fn delete_one_step_path() {
+    assert_sql(
+        |db| rorm::delete(db, Post).condition(Post.thread.name.equals("rust")),
+        r#"DELETE FROM "post" USING "thread" AS b WHERE (("b".id = "post".thread) AND (("b".name = $1)));"#,
+        r#"DELETE FROM "post" WHERE EXISTS (SELECT 1 FROM "thread" AS b WHERE (("b".id = "post".thread) AND (("b".name = ?))));"#,
+    );
+}
+
+#[test]
+fn delete_multi_step_path() {
+    assert_sql(
+        |db| rorm::delete(db, Comment).condition(Comment.post.thread.author.name.equals("alice")),
+        r#"DELETE FROM "comment" USING "post" AS b, "thread" AS c, "user" AS d WHERE (("b".id = "comment".post) AND ("c".id = "b".thread) AND ("d".id = "c".author) AND (("d".name = $1)));"#,
+        r#"DELETE FROM "comment" WHERE EXISTS (SELECT 1 FROM "post" AS b, "thread" AS c, "user" AS d WHERE (("b".id = "comment".post) AND ("c".id = "b".thread) AND ("d".id = "c".author) AND (("d".name = ?))));"#,
+    );
+}
+
+#[test]
+fn delete_back_ref_path() {
+    assert_sql(
+        |db| rorm::delete(db, Thread).condition(Thread.posts.title.equals("match")),
+        r#"DELETE FROM "thread" USING "post" AS b WHERE (("b".thread = "thread".id) AND (("b".title = $1)));"#,
+        r#"DELETE FROM "thread" WHERE EXISTS (SELECT 1 FROM "post" AS b WHERE (("b".thread = "thread".id) AND (("b".title = ?))));"#,
+    );
+}
+
+#[test]
+fn delete_mixed_own_and_joined_condition() {
+    assert_sql(
+        |db| {
+            rorm::delete(db, Post).condition(rorm::and!(
+                Post.title.equals("match"),
+                rorm::or!(
+                    Post.editor.name.equals("bob"),
+                    Post.thread.author.name.equals("alice"),
+                ),
+            ))
+        },
+        r#"DELETE FROM "post" USING "user" AS b, "thread" AS c, "user" AS d WHERE (("b".id = "post".editor) AND ("c".id = "post".thread) AND ("d".id = "c".author) AND ((("post".title = $1) AND (("b".name = $2) OR ("d".name = $3)))));"#,
+        r#"DELETE FROM "post" WHERE EXISTS (SELECT 1 FROM "user" AS b, "thread" AS c, "user" AS d WHERE (("b".id = "post".editor) AND ("c".id = "post".thread) AND ("d".id = "c".author) AND ((("post".title = ?) AND (("b".name = ?) OR ("d".name = ?))))));"#,
+    );
+}
+
+#[test]
+fn delete_without_joins_is_unchanged() {
+    assert_sql(
+        |db| rorm::delete(db, Post).condition(Post.id.equals(1)),
+        r#"DELETE FROM "post" WHERE ("post".id = $1) ;"#,
+        r#"DELETE FROM "post" WHERE ("post".id = ?) ;"#,
+    );
+    assert_sql(
+        |db| rorm::delete(db, Post).all(),
+        r#"DELETE FROM "post" ;"#,
+        r#"DELETE FROM "post" ;"#,
+    );
+}
+
+/// Asserts the SQL `query` hands to the executor for each dialect
+///
+/// The SQLite variant is only checked, if the SQLite driver is enabled.
+fn assert_sql<F: Future>(query: impl Fn(MockDb) -> F, postgres: &str, sqlite: &str) {
+    custom_panic_hook();
+
+    assert_eq!(get_sql(DBImpl::Postgres, &query), postgres, "Postgres");
+
+    #[cfg(feature = "all-drivers")]
+    assert_eq!(get_sql(DBImpl::SQLite, &query), sqlite, "SQLite");
+    #[cfg(not(feature = "all-drivers"))]
+    let _ = sqlite;
+}
+
 fn custom_panic_hook() {
-    let old_hook = panic::take_hook();
-    panic::set_hook(Box::new(move |info| {
-        if !info.payload().is::<Sql>() {
-            old_hook(info);
-        }
-    }));
+    static ONCE: Once = Once::new();
+    ONCE.call_once(|| {
+        let old_hook = panic::take_hook();
+        panic::set_hook(Box::new(move |info| {
+            if !info.payload().is::<Sql>() {
+                old_hook(info);
+            }
+        }));
+    });
 }
 
 fn get_sql<F>(dialect: DBImpl, query: impl FnOnce(MockDb) -> F) -> String

@@ -390,6 +390,7 @@ impl DBImpl {
             model: table_name,
             lookup: vec![],
             where_clause: None,
+            joins: &[],
         };
         match self {
             #[cfg(feature = "sqlite")]

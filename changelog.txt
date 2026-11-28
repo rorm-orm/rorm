@@ -45,6 +45,9 @@ Since 0.12.0
     The span is closed once the first row is yielded.
     The span's duration is an okay approximation of the query's "expensiveness".
 - Implemented FromStr and TryFrom for MaxStr
+- Added support for relation paths in `delete`'s conditions
+    Like in `query`, they are joined INNER:
+    A row whose foreign key is `NULL` never matches a condition using that path, even inside `or!`.
 
 Notes for publishing
 --------------------

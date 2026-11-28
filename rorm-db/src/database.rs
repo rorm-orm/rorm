@@ -1,5 +1,6 @@
 //! [`Database`] struct and several common operations
 
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use rorm_declaration::config::DatabaseDriver;
@@ -36,6 +37,21 @@ Type alias for [`JoinTableData`].
 As all databases use currently the same fields, a type alias is sufficient.
 */
 pub type JoinTable<'until_build, 'post_build> = JoinTableData<'until_build, 'post_build>;
+
+/// Tables to join in a [`delete`] bundled with the target table's primary key.
+///
+/// The join conditions and the statement's condition reference the target table
+/// by its plain name, like in [`query`].
+#[derive(Copy, Clone, Debug)]
+pub struct Joins<'a> {
+    /// Name of the target table's primary key column
+    pub primary_key: &'a str,
+
+    /// Tables to join
+    ///
+    /// An empty slice is the same as passing no `Joins` at all.
+    pub tables: &'a [JoinTable<'a, 'a>],
+}
 
 /// Configuration use in [`Database::connect`].
 #[derive(Debug, Clone)]
@@ -349,6 +365,7 @@ pub async fn insert_bulk_returning(
 /// **Parameter**:
 /// - `executor`: [`Database`] or [`Transaction`] to execute the query on.
 /// - `model`: Name of the model to delete rows from
+/// - `joins`: Optional tables to join, which `condition` may reference.
 /// - `condition`: Optional condition to apply.
 ///
 /// **Returns** the rows affected of the delete statement. Note that this also includes
@@ -356,9 +373,26 @@ pub async fn insert_bulk_returning(
 pub async fn delete<'post_build>(
     executor: impl Executor<'_>,
     model: &str,
+    joins: Option<Joins<'_>>,
     condition: Option<&conditional::Condition<'post_build>>,
 ) -> Result<u64, Error> {
+    let join_tables: Vec<_> = joins
+        .iter()
+        .flat_map(|joins| joins.tables)
+        .map(|j| {
+            executor.dialect().join_table(
+                j.join_type,
+                j.table_name,
+                j.join_alias,
+                Cow::Borrowed(&*j.join_condition),
+            )
+        })
+        .collect();
+
     let mut q = executor.dialect().delete(model);
+    if let Some(joins) = joins {
+        q = q.join_tables(joins.primary_key, &join_tables);
+    }
     if let Some(condition) = condition {
         q = q.where_clause(condition);
     }
