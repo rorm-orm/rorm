@@ -47,6 +47,8 @@ pub mod update;
 pub mod value;
 
 mod db_specific;
+#[cfg(test)]
+mod test_util;
 
 use std::borrow::Cow;
 
@@ -391,6 +393,7 @@ impl DBImpl {
             lookup: vec![],
             where_clause: None,
             joins: &[],
+            primary_key: "",
         };
         match self {
             #[cfg(feature = "sqlite")]
@@ -420,6 +423,7 @@ impl DBImpl {
             updates: vec![],
             where_clause: None,
             joins: &[],
+            primary_key: "",
             lookup: vec![],
         };
         match self {

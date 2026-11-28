@@ -1,7 +1,7 @@
 use std::fmt::Write;
 
 use crate::conditional::{BuildCondition, Condition};
-use crate::join_table::{build_joined_tables_and_where, JoinTableImpl};
+use crate::join_table::{JoinTableImpl, JoinedTarget};
 use crate::{DBImpl, Value};
 
 /**
@@ -24,11 +24,27 @@ pub trait Delete<'until_build, 'post_query> {
 
     Calling this method with an empty slice is the same as not calling it at all.
 
-    Currently, only joins of type [`JoinType::Join`](crate::join_table::JoinType::Join)
-    are supported, any other type panics on [`build`](Delete::build).
-    They are rendered as:
+    If every join is a [`JoinType::Join`](crate::join_table::JoinType::Join) (INNER),
+    the joins are rendered in the "comma form":
     - Postgres: `DELETE FROM "<t>" USING "<j1>" AS <a1>, … WHERE (<jc1> AND … AND (<cond>));`
     - SQLite: `DELETE FROM "<t>" WHERE EXISTS (SELECT 1 FROM "<j1>" AS <a1>, … WHERE (<jc1> AND … AND (<cond>)));`
+
+    Otherwise, they are rendered in the "self-join form":
+    The target table gets an alias, a copy of it under its plain name is joined
+    like in [`Select`](crate::select::Select) and correlated to the target by `primary_key`:
+    - Postgres: `DELETE FROM "<t>" AS "<alias>" USING "<t>" <type1> "<j1>" AS <a1> ON <jc1> … WHERE "<alias>"."<pk>" = "<t>"."<pk>" AND (<cond>);`
+    - SQLite: `DELETE FROM "<t>" AS "<alias>" WHERE EXISTS (SELECT 1 FROM "<t>" <type1> "<j1>" AS <a1> ON <jc1> … WHERE "<alias>"."<pk>" = "<t>"."<pk>" AND (<cond>));`
+
+    The `primary_key` is only rendered in the self-join form.
+    Because of the correlation, rows whose copy of the target is `NULL` are dropped.
+    So relative to the target, a `RIGHT JOIN` behaves like an INNER `JOIN`
+    and a `FULL JOIN` like a `LEFT JOIN`.
+
+    The target's alias is the first of `__target`, `__target_1`, `__target_2`, …
+    which collides neither with a join alias nor with the target table's name, ignoring ASCII case.
+
+    Bind parameters are numbered and ordered as they appear in the text:
+    first the join conditions, then the `where_clause`.
 
     **Parameter**:
     - `primary_key`: Name of the target table's primary key column
@@ -59,6 +75,8 @@ pub struct DeleteData<'until_build, 'post_query> {
     pub(crate) lookup: Vec<Value<'post_query>>,
     pub(crate) where_clause: Option<&'until_build Condition<'post_query>>,
     pub(crate) joins: &'until_build [JoinTableImpl<'until_build, 'post_query>],
+    /// Only used if `joins` is not empty, which requires `join_tables` to have set it
+    pub(crate) primary_key: &'until_build str,
 }
 
 /**
@@ -95,15 +113,20 @@ impl<'until_build, 'post_query> Delete<'until_build, 'post_query>
 
     fn join_tables(
         mut self,
-        // Only the self-join form (for non-INNER joins) will need the primary key.
-        _primary_key: &'until_build str,
+        primary_key: &'until_build str,
         joins: &'until_build [JoinTableImpl<'until_build, 'post_query>],
     ) -> Self {
         match self {
             #[cfg(feature = "sqlite")]
-            DeleteImpl::SQLite(ref mut data) => data.joins = joins,
+            DeleteImpl::SQLite(ref mut data) => {
+                data.primary_key = primary_key;
+                data.joins = joins;
+            }
             #[cfg(feature = "postgres")]
-            DeleteImpl::Postgres(ref mut data) => data.joins = joins,
+            DeleteImpl::Postgres(ref mut data) => {
+                data.primary_key = primary_key;
+                data.joins = joins;
+            }
         };
         self
     }
@@ -112,15 +135,16 @@ impl<'until_build, 'post_query> Delete<'until_build, 'post_query>
         match self {
             #[cfg(feature = "sqlite")]
             DeleteImpl::SQLite(mut d) => {
-                let mut s = format!("DELETE FROM \"{}\" ", d.model);
+                let target = JoinedTarget::new(d.model, d.primary_key, d.joins);
+                let mut s = String::from("DELETE FROM ");
+                target.write_target(&mut s);
 
                 // SQLite has no `DELETE … USING`
-                if !d.joins.is_empty() {
-                    write!(s, "WHERE EXISTS (SELECT 1 FROM ").unwrap();
-                    build_joined_tables_and_where(
+                if target.has_joins() {
+                    write!(s, " WHERE EXISTS (SELECT 1 FROM ").unwrap();
+                    target.write_tables_and_where(
                         &mut s,
                         DBImpl::SQLite,
-                        d.joins,
                         d.where_clause,
                         &mut d.lookup,
                     );
@@ -128,6 +152,7 @@ impl<'until_build, 'post_query> Delete<'until_build, 'post_query>
                     return (s, d.lookup);
                 }
 
+                write!(s, " ").unwrap();
                 if let Some(where_clause) = d.where_clause {
                     write!(
                         s,
@@ -142,14 +167,15 @@ impl<'until_build, 'post_query> Delete<'until_build, 'post_query>
             }
             #[cfg(feature = "postgres")]
             DeleteImpl::Postgres(mut d) => {
-                let mut s = format!("DELETE FROM \"{}\" ", d.model);
+                let target = JoinedTarget::new(d.model, d.primary_key, d.joins);
+                let mut s = String::from("DELETE FROM ");
+                target.write_target(&mut s);
 
-                if !d.joins.is_empty() {
-                    write!(s, "USING ").unwrap();
-                    build_joined_tables_and_where(
+                if target.has_joins() {
+                    write!(s, " USING ").unwrap();
+                    target.write_tables_and_where(
                         &mut s,
                         DBImpl::Postgres,
-                        d.joins,
                         d.where_clause,
                         &mut d.lookup,
                     );
@@ -157,6 +183,7 @@ impl<'until_build, 'post_query> Delete<'until_build, 'post_query>
                     return (s, d.lookup);
                 }
 
+                write!(s, " ").unwrap();
                 if let Some(where_clause) = d.where_clause {
                     write!(
                         s,
@@ -177,6 +204,10 @@ impl<'until_build, 'post_query> Delete<'until_build, 'post_query>
 mod test {
     use crate::conditional::{BinaryExpression, BinaryOperator, Condition};
     use crate::delete::Delete;
+    use crate::test_util::{
+        cross_join, inner_and_left_joins, join_tables, left_join_editor, left_join_editor_as,
+        right_and_full_joins, values_in_join_conditions, Join,
+    };
     use crate::value::Value;
     use crate::DBImpl;
 
@@ -216,5 +247,176 @@ mod test {
     #[test]
     fn empty_joins_are_no_joins_postgres() {
         empty_joins_are_no_joins(DBImpl::Postgres);
+    }
+
+    /// Builds `DELETE FROM <table>` joining `joins` with primary key `id`
+    fn delete<'a>(
+        dialect: DBImpl,
+        table_name: &'a str,
+        joins: &'a [Join<'a>],
+        where_clause: Option<&'a Condition<'a>>,
+    ) -> (String, Vec<Value<'a>>) {
+        let joins = join_tables(dialect, joins);
+        let mut delete = dialect.delete(table_name).join_tables("id", &joins);
+        if let Some(where_clause) = where_clause {
+            delete = delete.where_clause(where_clause);
+        }
+        delete.build()
+    }
+
+    #[test]
+    fn self_join_form_with_left_join() {
+        let (joins, condition) = left_join_editor();
+
+        #[cfg(feature = "postgres")]
+        assert_eq!(
+            delete(DBImpl::Postgres, "post", &joins, Some(&condition)),
+            (
+                r#"DELETE FROM "post" AS "__target" USING "post" LEFT JOIN "user" AS a ON ("a".id = "post".editor) WHERE "__target"."id" = "post"."id" AND ((("a".name = $1) OR ("post".id = $2)));"#
+                    .to_string(),
+                vec![Value::String("bob"), Value::I64(3)],
+            ),
+        );
+        #[cfg(feature = "sqlite")]
+        assert_eq!(
+            delete(DBImpl::SQLite, "post", &joins, Some(&condition)),
+            (
+                r#"DELETE FROM "post" AS "__target" WHERE EXISTS (SELECT 1 FROM "post" LEFT JOIN "user" AS a ON ("a".id = "post".editor) WHERE "__target"."id" = "post"."id" AND ((("a".name = ?) OR ("post".id = ?))));"#
+                    .to_string(),
+                vec![Value::String("bob"), Value::I64(3)],
+            ),
+        );
+    }
+
+    #[test]
+    fn self_join_form_with_right_and_full_joins() {
+        let joins = right_and_full_joins();
+
+        #[cfg(feature = "postgres")]
+        assert_eq!(
+            delete(DBImpl::Postgres, "post", &joins, None),
+            (
+                r#"DELETE FROM "post" AS "__target" USING "post" RIGHT JOIN "thread" AS a ON ("a".id = "post".thread) FULL JOIN "user" AS b ON ("b".id = "post".editor) WHERE "__target"."id" = "post"."id";"#
+                    .to_string(),
+                vec![],
+            ),
+        );
+        #[cfg(feature = "sqlite")]
+        assert_eq!(
+            delete(DBImpl::SQLite, "post", &joins, None),
+            (
+                r#"DELETE FROM "post" AS "__target" WHERE EXISTS (SELECT 1 FROM "post" RIGHT JOIN "thread" AS a ON ("a".id = "post".thread) FULL JOIN "user" AS b ON ("b".id = "post".editor) WHERE "__target"."id" = "post"."id");"#
+                    .to_string(),
+                vec![],
+            ),
+        );
+    }
+
+    /// A single join other than INNER is enough for the self-join form
+    #[test]
+    fn self_join_form_with_inner_and_left_joins() {
+        let joins = inner_and_left_joins();
+
+        #[cfg(feature = "postgres")]
+        assert_eq!(
+            delete(DBImpl::Postgres, "post", &joins, None).0,
+            r#"DELETE FROM "post" AS "__target" USING "post" JOIN "thread" AS a ON ("a".id = "post".thread) LEFT JOIN "user" AS b ON ("b".id = "post".editor) WHERE "__target"."id" = "post"."id";"#,
+        );
+        #[cfg(feature = "sqlite")]
+        assert_eq!(
+            delete(DBImpl::SQLite, "post", &joins, None).0,
+            r#"DELETE FROM "post" AS "__target" WHERE EXISTS (SELECT 1 FROM "post" JOIN "thread" AS a ON ("a".id = "post".thread) LEFT JOIN "user" AS b ON ("b".id = "post".editor) WHERE "__target"."id" = "post"."id");"#,
+        );
+    }
+
+    /// Rendered like in `Select`, even though Postgres rejects `CROSS JOIN … ON`
+    #[test]
+    fn self_join_form_with_cross_join() {
+        let joins = cross_join();
+
+        #[cfg(feature = "postgres")]
+        assert_eq!(
+            delete(DBImpl::Postgres, "post", &joins, None).0,
+            r#"DELETE FROM "post" AS "__target" USING "post" CROSS JOIN "thread" AS a ON ("a".id = "post".thread) WHERE "__target"."id" = "post"."id";"#,
+        );
+        #[cfg(feature = "sqlite")]
+        assert_eq!(
+            delete(DBImpl::SQLite, "post", &joins, None).0,
+            r#"DELETE FROM "post" AS "__target" WHERE EXISTS (SELECT 1 FROM "post" CROSS JOIN "thread" AS a ON ("a".id = "post".thread) WHERE "__target"."id" = "post"."id");"#,
+        );
+    }
+
+    #[test]
+    fn self_join_form_binds_in_text_order() {
+        let (joins, condition) = values_in_join_conditions();
+        let values = vec![Value::String("bob"), Value::String("rust"), Value::I64(3)];
+
+        #[cfg(feature = "postgres")]
+        assert_eq!(
+            delete(DBImpl::Postgres, "post", &joins, Some(&condition)),
+            (
+                r#"DELETE FROM "post" AS "__target" USING "post" LEFT JOIN "user" AS a ON (("a".id = "post".editor) AND ("a".name = $1)) JOIN "thread" AS b ON (("b".id = "post".thread) AND ("b".name = $2)) WHERE "__target"."id" = "post"."id" AND (("post".id = $3));"#
+                    .to_string(),
+                values.clone(),
+            ),
+        );
+        #[cfg(feature = "sqlite")]
+        assert_eq!(
+            delete(DBImpl::SQLite, "post", &joins, Some(&condition)),
+            (
+                r#"DELETE FROM "post" AS "__target" WHERE EXISTS (SELECT 1 FROM "post" LEFT JOIN "user" AS a ON (("a".id = "post".editor) AND ("a".name = ?)) JOIN "thread" AS b ON (("b".id = "post".thread) AND ("b".name = ?)) WHERE "__target"."id" = "post"."id" AND (("post".id = ?)));"#
+                    .to_string(),
+                values.clone(),
+            ),
+        );
+    }
+
+    #[test]
+    fn target_alias_avoids_join_alias() {
+        let joins = [left_join_editor_as("post", "__target")];
+
+        #[cfg(feature = "postgres")]
+        assert_eq!(
+            delete(DBImpl::Postgres, "post", &joins, None).0,
+            r#"DELETE FROM "post" AS "__target_1" USING "post" LEFT JOIN "user" AS __target ON ("__target".id = "post".editor) WHERE "__target_1"."id" = "post"."id";"#,
+        );
+        #[cfg(feature = "sqlite")]
+        assert_eq!(
+            delete(DBImpl::SQLite, "post", &joins, None).0,
+            r#"DELETE FROM "post" AS "__target_1" WHERE EXISTS (SELECT 1 FROM "post" LEFT JOIN "user" AS __target ON ("__target".id = "post".editor) WHERE "__target_1"."id" = "post"."id");"#,
+        );
+    }
+
+    #[test]
+    fn target_alias_avoids_table_name() {
+        let joins = [left_join_editor_as("__target", "a")];
+
+        #[cfg(feature = "postgres")]
+        assert_eq!(
+            delete(DBImpl::Postgres, "__target", &joins, None).0,
+            r#"DELETE FROM "__target" AS "__target_1" USING "__target" LEFT JOIN "user" AS a ON ("a".id = "__target".editor) WHERE "__target_1"."id" = "__target"."id";"#,
+        );
+        #[cfg(feature = "sqlite")]
+        assert_eq!(
+            delete(DBImpl::SQLite, "__target", &joins, None).0,
+            r#"DELETE FROM "__target" AS "__target_1" WHERE EXISTS (SELECT 1 FROM "__target" LEFT JOIN "user" AS a ON ("a".id = "__target".editor) WHERE "__target_1"."id" = "__target"."id");"#,
+        );
+    }
+
+    /// Unquoted aliases are folded to lowercase by Postgres
+    #[test]
+    fn target_alias_ignores_ascii_case() {
+        let joins = [left_join_editor_as("__Target_1", "__TARGET")];
+
+        #[cfg(feature = "postgres")]
+        assert_eq!(
+            delete(DBImpl::Postgres, "__Target_1", &joins, None).0,
+            r#"DELETE FROM "__Target_1" AS "__target_2" USING "__Target_1" LEFT JOIN "user" AS __TARGET ON ("__TARGET".id = "__Target_1".editor) WHERE "__target_2"."id" = "__Target_1"."id";"#,
+        );
+        #[cfg(feature = "sqlite")]
+        assert_eq!(
+            delete(DBImpl::SQLite, "__Target_1", &joins, None).0,
+            r#"DELETE FROM "__Target_1" AS "__target_2" WHERE EXISTS (SELECT 1 FROM "__Target_1" LEFT JOIN "user" AS __TARGET ON ("__TARGET".id = "__Target_1".editor) WHERE "__target_2"."id" = "__Target_1"."id");"#,
+        );
     }
 }

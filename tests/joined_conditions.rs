@@ -2,7 +2,18 @@
 //!
 //! Every test runs once per database (`sqlite::<test>` and `postgres::<test>`)
 //! on a fresh database containing the data inserted by [`insert_forum`].
+//!
+//! The `rorm_db_*` tests use rorm-db's `delete` and `update` directly,
+//! to reach join types rorm doesn't produce.
 
+use std::borrow::Cow;
+
+use rorm::db::database::{JoinTable, Joins};
+use rorm::db::sql::conditional::{
+    BinaryExpression, BinaryOperator, Condition, UnaryExpression, UnaryOperator,
+};
+use rorm::db::sql::join_table::JoinType;
+use rorm::db::sql::value::Value;
 use rorm::prelude::*;
 use rorm::testing::ModelSelection;
 use rorm::{delete, insert, or, query, update, Database};
@@ -55,6 +66,10 @@ test_all_databases! {
     update_back_ref_counts_target_rows,
     update_null_foreign_key_never_matches,
     update_in_transaction,
+    rorm_db_delete_left_join_matches_null_foreign_key,
+    rorm_db_update_left_join_matches_null_foreign_key,
+    rorm_db_delete_multi_step_left_join,
+    rorm_db_update_multi_step_left_join,
 }
 
 async fn delete_multi_step_path(db: Database) {
@@ -161,6 +176,152 @@ async fn update_in_transaction(db: Database) {
         post_titles(&db).await,
         ["hello", "match", "match", "match", "other"]
     );
+}
+
+/// `"post" LEFT JOIN "user" AS a` (the editor), so posts without an editor are kept
+fn left_join_editor<'a>() -> [JoinTable<'a, 'a>; 1] {
+    [left_join(
+        "user",
+        "a",
+        equals(column("a", "id"), column("post", "editor")),
+    )]
+}
+
+/// `a.name = 'bob' OR post.id = 3` (post 3 has no editor)
+fn editor_is_bob_or_post_3() -> Condition<'static> {
+    Condition::Disjunction(vec![
+        equals(column("a", "name"), Condition::Value(Value::String("bob"))),
+        equals(column("post", "id"), Condition::Value(Value::I64(3))),
+    ])
+}
+
+async fn rorm_db_delete_left_join_matches_null_foreign_key(db: Database) {
+    let joins = left_join_editor();
+    let deleted = rorm::db::database::delete(
+        &db,
+        "post",
+        Some(Joins {
+            primary_key: "id",
+            tables: &joins,
+        }),
+        Some(&editor_is_bob_or_post_3()),
+    )
+    .await
+    .unwrap();
+    assert_eq!(deleted, 2);
+    assert_eq!(post_ids(&db).await, [1, 4, 5]);
+}
+
+async fn rorm_db_update_left_join_matches_null_foreign_key(db: Database) {
+    let joins = left_join_editor();
+    let updated = rorm::db::database::update(
+        &db,
+        "post",
+        &[("title", Value::String("updated"))],
+        Some(Joins {
+            primary_key: "id",
+            tables: &joins,
+        }),
+        Some(&editor_is_bob_or_post_3()),
+    )
+    .await
+    .unwrap();
+    assert_eq!(updated, 2);
+    assert_eq!(
+        post_titles(&db).await,
+        ["hello", "updated", "updated", "match", "other"]
+    );
+}
+
+/// `"thread" LEFT JOIN "post" AS a LEFT JOIN "user" AS b` (the posts' editors)
+/// and `b.id IS NULL`, i.e. threads with a post without editor or without any post
+///
+/// Thread 1 has two posts without editor and thread 3 one,
+/// so there are 3 joined rows for 2 threads.
+fn multi_step_left_join<'a>() -> ([JoinTable<'a, 'a>; 2], Condition<'a>) {
+    (
+        [
+            left_join(
+                "post",
+                "a",
+                equals(column("a", "thread"), column("thread", "id")),
+            ),
+            left_join(
+                "user",
+                "b",
+                equals(column("b", "id"), column("a", "editor")),
+            ),
+        ],
+        Condition::UnaryCondition(UnaryExpression {
+            operator: UnaryOperator::IsNull,
+            value: Box::new(column("b", "id")),
+        }),
+    )
+}
+
+async fn rorm_db_delete_multi_step_left_join(db: Database) {
+    let (joins, condition) = multi_step_left_join();
+    let deleted = rorm::db::database::delete(
+        &db,
+        "thread",
+        Some(Joins {
+            primary_key: "id",
+            tables: &joins,
+        }),
+        Some(&condition),
+    )
+    .await
+    .unwrap();
+    assert_eq!(deleted, 2);
+    assert_eq!(thread_ids(&db).await, [2]);
+}
+
+async fn rorm_db_update_multi_step_left_join(db: Database) {
+    let (joins, condition) = multi_step_left_join();
+    let updated = rorm::db::database::update(
+        &db,
+        "thread",
+        &[("name", Value::String("matched"))],
+        Some(Joins {
+            primary_key: "id",
+            tables: &joins,
+        }),
+        Some(&condition),
+    )
+    .await
+    .unwrap();
+    assert_eq!(updated, 2);
+    assert_eq!(thread_names(&db).await, ["matched", "cooking", "matched"]);
+}
+
+/// `"<table_name>".<column_name>`
+fn column<'a>(table_name: &'a str, column_name: &'a str) -> Condition<'a> {
+    Condition::Value(Value::Column {
+        table_name: Some(table_name),
+        column_name,
+    })
+}
+
+/// `(<lhs> = <rhs>)`
+fn equals<'a>(lhs: Condition<'a>, rhs: Condition<'a>) -> Condition<'a> {
+    Condition::BinaryCondition(BinaryExpression {
+        operator: BinaryOperator::Equals,
+        values: Box::new([lhs, rhs]),
+    })
+}
+
+/// `LEFT JOIN "<table_name>" AS <join_alias> ON <join_condition>`
+fn left_join<'a>(
+    table_name: &'a str,
+    join_alias: &'a str,
+    join_condition: Condition<'a>,
+) -> JoinTable<'a, 'a> {
+    JoinTable {
+        join_type: JoinType::LeftJoin,
+        table_name,
+        join_alias,
+        join_condition: Cow::Owned(join_condition),
+    }
 }
 
 /// Inserts a small forum:

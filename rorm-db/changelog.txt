@@ -12,7 +12,9 @@ Since 0.13.1
 - Added joins to `database::delete` and `database::update`
     - Added `Joins` bundling the join tables with the target table's primary key
     - This is a breaking change: `delete` and `update` take an `Option<Joins>` before their condition
-    - rorm-sql: Added `Delete::join_tables` and `Update::join_tables`
-        Only `JoinType::Join` (INNER) is supported for now.
+    - rorm-sql: Added `Delete::join_tables` and `Update::join_tables` supporting all join types
         Postgres renders `DELETE ... USING ...`, SQLite `DELETE ... WHERE EXISTS (SELECT 1 FROM ...)`.
         Both render `UPDATE ... SET ... FROM ...`.
+        Joins other than `JoinType::Join` (INNER) alias the target table and join a copy of it,
+        which is correlated to the target by primary key.
+        Relative to the target, `RIGHT JOIN` behaves like `JOIN` and `FULL JOIN` like `LEFT JOIN`.

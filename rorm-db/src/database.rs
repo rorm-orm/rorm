@@ -46,6 +46,8 @@ pub type JoinTable<'until_build, 'post_build> = JoinTableData<'until_build, 'pos
 #[derive(Copy, Clone, Debug)]
 pub struct Joins<'a> {
     /// Name of the target table's primary key column
+    ///
+    /// It is only used if a table is joined with another type than [`JoinType::Join`](rorm_sql::join_table::JoinType::Join).
     pub primary_key: &'a str,
 
     /// Tables to join

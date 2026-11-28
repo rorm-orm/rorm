@@ -114,73 +114,180 @@ impl<'until_build, 'post_query> JoinTableImpl<'until_build, 'post_query> {
 }
 
 /**
-Writes the table list and the WHERE clause of an UPDATE or DELETE statement with joins.
+The target table of an UPDATE or DELETE statement together with the tables it joins
 
-The output is `<table list> WHERE <conjunction>`.
-The caller writes everything around it, i.e. the keyword introducing the table list
-(`DELETE … USING` or `UPDATE … SET … FROM`)
-or the wrapping `EXISTS (SELECT 1 FROM …)` for SQLite's DELETE.
+It decides which form the joins are rendered in:
+- **Comma form**, if every join is a [`JoinType::Join`]:
+  the join tables are listed comma-separated and all join conditions (in join order)
+  followed by the statement's condition go into WHERE as one conjunction.
+- **Self-join form**, if at least one join is of another type:
+  the target table is aliased (see [`target_alias`]),
+  a copy of it under its plain name is the first entry of the table list,
+  followed by the joins rendered like in [`Select`](crate::select::Select),
+  and the copy is correlated to the target by primary key.
 
-The join conditions and the `where_clause` reference the target table by its plain name,
-like in [`Select`](crate::select::Select).
-
-Currently, only joins of type [`JoinType::Join`] are supported.
-They are rendered in the "comma form":
-the tables are listed comma-separated and all join conditions (in join order)
-followed by the `where_clause` go into WHERE as one conjunction:
-`"<j1>" AS <a1>, "<j2>" AS <a2> WHERE (<jc1> AND <jc2> AND (<where_clause>))`
-
-Bind parameters are pushed onto `lookup` in the order they appear in the text.
-
-**Parameter**:
-- `s`: String to write to
-- `dialect`: Dialect to build the conditions for
-- `joins`: Join tables, must not be empty
-- `where_clause`: The statement's condition, if any
-- `lookup`: List of values for bind parameter
+In both forms, the join conditions and the statement's condition reference the target table
+by its plain name, like in [`Select`](crate::select::Select).
 */
-pub(crate) fn build_joined_tables_and_where<'post_query>(
-    s: &mut String,
-    dialect: DBImpl,
-    joins: &[JoinTableImpl<'_, 'post_query>],
-    where_clause: Option<&Condition<'post_query>>,
-    lookup: &mut Vec<Value<'post_query>>,
-) {
-    debug_assert!(!joins.is_empty(), "Joined statement without any joins");
+pub(crate) struct JoinedTarget<'a, 'until_build, 'post_query> {
+    table_name: &'a str,
+    primary_key: &'a str,
+    joins: &'a [JoinTableImpl<'until_build, 'post_query>],
 
-    if let Some(join) = joins
-        .iter()
-        .map(JoinTableImpl::data)
-        .find(|join| !matches!(join.join_type, JoinType::Join))
-    {
-        unimplemented!(
-            "{} in an UPDATE or DELETE statement requires the self-join form which is not implemented yet",
-            join.join_type
-        );
-    }
+    /// Alias of the target table, `Some` iff the self-join form is used
+    alias: Option<String>,
+}
 
-    for (index, join) in joins.iter().map(JoinTableImpl::data).enumerate() {
-        if index > 0 {
-            write!(s, ", ").unwrap();
+impl<'a, 'until_build, 'post_query> JoinedTarget<'a, 'until_build, 'post_query> {
+    /**
+    **Parameter**:
+    - `table_name`: Name of the target table
+    - `primary_key`: Name of the target table's primary key column, only used in the self-join form
+    - `joins`: Join tables, may be empty
+    */
+    pub(crate) fn new(
+        table_name: &'a str,
+        primary_key: &'a str,
+        joins: &'a [JoinTableImpl<'until_build, 'post_query>],
+    ) -> Self {
+        let self_join = joins
+            .iter()
+            .any(|join| !matches!(join.data().join_type, JoinType::Join));
+        Self {
+            table_name,
+            primary_key,
+            joins,
+            alias: self_join.then(|| target_alias(table_name, joins)),
         }
-        write!(s, "\"{}\" AS {}", join.table_name, join.join_alias).unwrap();
     }
 
-    write!(s, " WHERE (").unwrap();
-    for (index, join) in joins.iter().map(JoinTableImpl::data).enumerate() {
-        if index > 0 {
-            write!(s, " AND ").unwrap();
-        }
-        join.join_condition
-            .build_to_writer(s, dialect, lookup)
-            .unwrap();
+    /// Are there any tables to join?
+    pub(crate) fn has_joins(&self) -> bool {
+        !self.joins.is_empty()
     }
-    if let Some(where_clause) = where_clause {
-        write!(s, " AND (").unwrap();
-        where_clause.build_to_writer(s, dialect, lookup).unwrap();
+
+    /**
+    Writes the target table as it follows `DELETE FROM` or `UPDATE`
+
+    The output is `"<table>"` or, in the self-join form, `"<table>" AS "<alias>"`.
+    */
+    pub(crate) fn write_target(&self, s: &mut String) {
+        write!(s, "\"{}\"", self.table_name).unwrap();
+        if let Some(alias) = &self.alias {
+            write!(s, " AS \"{alias}\"").unwrap();
+        }
+    }
+
+    /**
+    Writes the table list and the WHERE clause
+
+    The output is `<table list> WHERE <condition>`.
+    The caller writes everything around it, i.e. the keyword introducing the table list
+    (`DELETE … USING` or `UPDATE … SET … FROM`)
+    or the wrapping `EXISTS (SELECT 1 FROM …)` for SQLite's DELETE.
+
+    - Comma form: `"<j1>" AS <a1>, "<j2>" AS <a2> WHERE (<jc1> AND <jc2> AND (<where_clause>))`
+    - Self-join form: `"<t>" <type1> "<j1>" AS <a1> ON <jc1> … WHERE "<alias>"."<pk>" = "<t>"."<pk>" AND (<where_clause>)`
+
+    Bind parameters are pushed onto `lookup` in the order they appear in the text.
+
+    Must only be called if there are [joins](Self::has_joins).
+
+    **Parameter**:
+    - `s`: String to write to
+    - `dialect`: Dialect to build the conditions for
+    - `where_clause`: The statement's condition, if any
+    - `lookup`: List of values for bind parameter
+    */
+    pub(crate) fn write_tables_and_where(
+        &self,
+        s: &mut String,
+        dialect: DBImpl,
+        where_clause: Option<&Condition<'post_query>>,
+        lookup: &mut Vec<Value<'post_query>>,
+    ) {
+        debug_assert!(self.has_joins(), "Joined statement without any joins");
+
+        let Some(alias) = &self.alias else {
+            return self.write_comma_form(s, dialect, where_clause, lookup);
+        };
+
+        write!(s, "\"{}\"", self.table_name).unwrap();
+        for join in self.joins {
+            write!(s, " ").unwrap();
+            join.build(s, lookup);
+        }
+
+        write!(
+            s,
+            " WHERE \"{alias}\".\"{pk}\" = \"{table}\".\"{pk}\"",
+            pk = self.primary_key,
+            table = self.table_name,
+        )
+        .unwrap();
+        if let Some(where_clause) = where_clause {
+            write!(s, " AND (").unwrap();
+            where_clause.build_to_writer(s, dialect, lookup).unwrap();
+            write!(s, ")").unwrap();
+        }
+    }
+
+    /// [`write_tables_and_where`](Self::write_tables_and_where) in the comma form
+    fn write_comma_form(
+        &self,
+        s: &mut String,
+        dialect: DBImpl,
+        where_clause: Option<&Condition<'post_query>>,
+        lookup: &mut Vec<Value<'post_query>>,
+    ) {
+        for (index, join) in self.joins.iter().map(JoinTableImpl::data).enumerate() {
+            if index > 0 {
+                write!(s, ", ").unwrap();
+            }
+            write!(s, "\"{}\" AS {}", join.table_name, join.join_alias).unwrap();
+        }
+
+        write!(s, " WHERE (").unwrap();
+        for (index, join) in self.joins.iter().map(JoinTableImpl::data).enumerate() {
+            if index > 0 {
+                write!(s, " AND ").unwrap();
+            }
+            join.join_condition
+                .build_to_writer(s, dialect, lookup)
+                .unwrap();
+        }
+        if let Some(where_clause) = where_clause {
+            write!(s, " AND (").unwrap();
+            where_clause.build_to_writer(s, dialect, lookup).unwrap();
+            write!(s, ")").unwrap();
+        }
         write!(s, ")").unwrap();
     }
-    write!(s, ")").unwrap();
+}
+
+/**
+Chooses the target table's alias for the self-join form
+
+It is the first of `__target`, `__target_1`, `__target_2`, …
+which collides neither with a join alias nor with the target table's name.
+The comparison ignores ASCII case, because the join aliases are rendered unquoted
+and Postgres folds unquoted identifiers to lowercase.
+*/
+fn target_alias(table_name: &str, joins: &[JoinTableImpl<'_, '_>]) -> String {
+    let is_taken = |candidate: &str| {
+        candidate.eq_ignore_ascii_case(table_name)
+            || joins
+                .iter()
+                .any(|join| candidate.eq_ignore_ascii_case(join.data().join_alias))
+    };
+
+    let mut alias = String::from("__target");
+    let mut suffix = 0;
+    while is_taken(&alias) {
+        suffix += 1;
+        alias = format!("__target_{suffix}");
+    }
+    alias
 }
 
 impl<'post_query> JoinTable<'post_query> for JoinTableImpl<'_, 'post_query> {
