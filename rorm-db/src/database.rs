@@ -7,13 +7,14 @@ use rorm_declaration::config::DatabaseDriver;
 use rorm_sql::conditional;
 use rorm_sql::delete::Delete;
 use rorm_sql::insert::Insert;
-use rorm_sql::join_table::JoinTableData;
+use rorm_sql::join_table::{JoinTableData, JoinTableImpl};
 use rorm_sql::ordering::OrderByEntry;
 #[cfg(feature = "postgres-only")]
 use rorm_sql::select::LockingClause;
 use rorm_sql::select_column::SelectColumnData;
 use rorm_sql::update::Update;
 use rorm_sql::value::Value;
+use rorm_sql::DBImpl;
 use tracing::warn;
 
 use crate::error::Error;
@@ -38,7 +39,7 @@ As all databases use currently the same fields, a type alias is sufficient.
 */
 pub type JoinTable<'until_build, 'post_build> = JoinTableData<'until_build, 'post_build>;
 
-/// Tables to join in a [`delete`] bundled with the target table's primary key.
+/// Tables to join in a [`delete`] or [`update`] bundled with the target table's primary key.
 ///
 /// The join conditions and the statement's condition reference the target table
 /// by its plain name, like in [`query`].
@@ -51,6 +52,27 @@ pub struct Joins<'a> {
     ///
     /// An empty slice is the same as passing no `Joins` at all.
     pub tables: &'a [JoinTable<'a, 'a>],
+}
+
+/// Maps the tables of an optional [`Joins`] onto `dialect`
+///
+/// The conditions are borrowed, not cloned.
+fn dialect_join_tables<'a: 'p, 'p>(
+    dialect: DBImpl,
+    joins: Option<Joins<'a>>,
+) -> Vec<JoinTableImpl<'p, 'p>> {
+    joins
+        .iter()
+        .flat_map(|joins| joins.tables)
+        .map(|j| {
+            dialect.join_table(
+                j.join_type,
+                j.table_name,
+                j.join_alias,
+                Cow::Borrowed(&*j.join_condition),
+            )
+        })
+        .collect()
 }
 
 /// Configuration use in [`Database::connect`].
@@ -376,18 +398,7 @@ pub async fn delete<'post_build>(
     joins: Option<Joins<'_>>,
     condition: Option<&conditional::Condition<'post_build>>,
 ) -> Result<u64, Error> {
-    let join_tables: Vec<_> = joins
-        .iter()
-        .flat_map(|joins| joins.tables)
-        .map(|j| {
-            executor.dialect().join_table(
-                j.join_type,
-                j.table_name,
-                j.join_alias,
-                Cow::Borrowed(&*j.join_condition),
-            )
-        })
-        .collect();
+    let join_tables = dialect_join_tables(executor.dialect(), joins);
 
     let mut q = executor.dialect().delete(model);
     if let Some(joins) = joins {
@@ -411,6 +422,8 @@ pub async fn delete<'post_build>(
 /// - `model`: Name of the model to update rows from
 /// - `updates`: A list of updates. An update is a tuple that consists of a list of columns to
 ///   update as well as the value to set to the columns.
+/// - `joins`: Optional tables to join, which `condition` may reference.
+///   The updated columns are always the ones of `model`.
 /// - `condition`: Optional condition to apply.
 ///
 /// **Returns** the rows affected from the update statement. Note that this also includes
@@ -419,12 +432,19 @@ pub async fn update<'post_build>(
     executor: impl Executor<'_>,
     model: &str,
     updates: &[(&str, Value<'post_build>)],
+    joins: Option<Joins<'_>>,
     condition: Option<&conditional::Condition<'post_build>>,
 ) -> Result<u64, Error> {
+    let join_tables = dialect_join_tables(executor.dialect(), joins);
+
     let mut stmt = executor.dialect().update(model);
 
     for (column, value) in updates {
         stmt = stmt.add_update(column, *value);
+    }
+
+    if let Some(joins) = joins {
+        stmt = stmt.join_tables(joins.primary_key, &join_tables);
     }
 
     if let Some(cond) = condition {

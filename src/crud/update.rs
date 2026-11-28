@@ -3,6 +3,7 @@
 use std::marker::PhantomData;
 
 use rorm_db::database;
+use rorm_db::database::Joins;
 use rorm_db::error::Error;
 use rorm_db::executor::Executor;
 
@@ -11,7 +12,7 @@ use crate::crud::selector::Selector;
 use crate::fields::proxy::{FieldProxy, FieldProxyImpl};
 use crate::fields::traits::FieldType;
 use crate::fields::utils::column_name::ColumnName;
-use crate::internal::field::Field;
+use crate::internal::field::{Field, SingleColumnField};
 use crate::internal::patch::{IntoPatchCow, PatchCow};
 use crate::internal::query_context::QueryContext;
 use crate::model::Identifiable;
@@ -296,6 +297,30 @@ where
     }
 
     /// Update all rows matching a condition
+    ///
+    /// The condition may use relation paths through `ForeignModel`, `Option<ForeignModel>`
+    /// and `BackRef` fields over any number of steps, the same as in [`query`](crate::query).
+    /// A path through a `BackRef` means "there exists a related row matching".
+    /// The returned number counts the updated rows, not the joined ones.
+    ///
+    /// Like in `query`, the related tables are joined INNER.
+    /// Therefore, **a row whose foreign key is `NULL` never matches a condition using that path,
+    /// even inside `or!`**:
+    ///
+    /// ```no_run
+    /// # use rorm::{Database, update, or};
+    /// # use rorm::prelude::*;
+    /// # #[derive(Model)] pub struct User { #[rorm(id)] id: i64, #[rorm(max_length = 255)] name: String, }
+    /// # #[derive(Model)] pub struct Post { #[rorm(id)] id: i64, #[rorm(max_length = 255)] title: String, editor: Option<ForeignModel<User>>, }
+    /// pub async fn rename_bobs_posts_and_post_5(db: &Database) {
+    ///     // Doesn't rename post 5 if it has no editor!
+    ///     update(db, Post)
+    ///         .set(Post.title, "renamed".to_string())
+    ///         .condition(or!(Post.editor.name.equals("bob"), Post.id.equals(5)))
+    ///         .await
+    ///         .unwrap();
+    /// }
+    /// ```
     pub async fn condition<C: Condition<'rf>>(self, condition: C) -> Result<u64, Error> {
         let mut context = QueryContext::new();
         let columns: Vec<_> = self
@@ -305,7 +330,19 @@ where
             .collect();
         let condition_index = context.add_condition(&condition);
         let condition = context.get_condition(condition_index);
-        database::update(self.executor, M::TABLE, &columns, Some(&condition)).await
+        let joins = context.get_joins();
+        let primary_key = M::Primary::EFFECTIVE_NAME;
+        database::update(
+            self.executor,
+            M::TABLE,
+            &columns,
+            (!joins.is_empty()).then(|| Joins {
+                primary_key: primary_key.as_str(),
+                tables: &joins,
+            }),
+            Some(&condition),
+        )
+        .await
     }
 
     /// Update all rows
@@ -315,6 +352,6 @@ where
             .iter()
             .map(|(name, value)| (name.as_str(), value.as_sql()))
             .collect();
-        database::update(self.executor, M::TABLE, &columns, None).await
+        database::update(self.executor, M::TABLE, &columns, None, None).await
     }
 }

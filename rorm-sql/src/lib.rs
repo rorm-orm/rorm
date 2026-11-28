@@ -419,6 +419,7 @@ impl DBImpl {
             on_conflict: OnConflict::ABORT,
             updates: vec![],
             where_clause: None,
+            joins: &[],
             lookup: vec![],
         };
         match self {

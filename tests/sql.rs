@@ -1,4 +1,5 @@
 use futures_core::future::BoxFuture;
+use rorm::fields::types::ForeignModel;
 use rorm_db::executor::{DynamicExecutor, FetchGeneric};
 use rorm_db::sql::value::Value;
 use rorm_db::sql::DBImpl;
@@ -12,7 +13,7 @@ use std::pin::pin;
 use std::sync::Once;
 use std::task::{Context, Waker};
 
-use crate::common::forum::{Comment, Post, Thread};
+use crate::common::forum::{Comment, Post, Thread, User};
 
 mod common;
 
@@ -23,6 +24,18 @@ struct Pixel {
     id: i64,
     pos: Position,
     color: Color,
+}
+
+/// Combines multi-column fields with a relation
+#[derive(Model)]
+#[rorm(rename = "placed_px")]
+struct PlacedPixel {
+    #[rorm(id)]
+    id: i64,
+    pos: Position,
+    color: Color,
+    #[rorm(on_delete = "Cascade")]
+    placed_by: ForeignModel<User>,
 }
 
 #[derive(FieldType, Default)] // Default has no meaning and is for easier insert test
@@ -187,6 +200,109 @@ fn delete_without_joins_is_unchanged() {
     );
 }
 
+#[test]
+fn update_one_step_path() {
+    assert_sql(
+        |db| {
+            rorm::update(db, Post)
+                .set(Post.title, "new".to_string())
+                .condition(Post.thread.name.equals("rust"))
+        },
+        r#"UPDATE "post" SET "title" = $1 FROM "thread" AS b WHERE (("b".id = "post".thread) AND (("b".name = $2)));"#,
+        r#"UPDATE OR ABORT "post" SET "title" = ? FROM "thread" AS b WHERE (("b".id = "post".thread) AND (("b".name = ?)));"#,
+    );
+}
+
+#[test]
+fn update_multi_step_path() {
+    assert_sql(
+        |db| {
+            rorm::update(db, Comment)
+                .set(Comment.text, "hidden".to_string())
+                .condition(Comment.post.thread.author.name.equals("alice"))
+        },
+        r#"UPDATE "comment" SET "text" = $1 FROM "post" AS b, "thread" AS c, "user" AS d WHERE (("b".id = "comment".post) AND ("c".id = "b".thread) AND ("d".id = "c".author) AND (("d".name = $2)));"#,
+        r#"UPDATE OR ABORT "comment" SET "text" = ? FROM "post" AS b, "thread" AS c, "user" AS d WHERE (("b".id = "comment".post) AND ("c".id = "b".thread) AND ("d".id = "c".author) AND (("d".name = ?)));"#,
+    );
+}
+
+#[test]
+fn update_back_ref_path() {
+    assert_sql(
+        |db| {
+            rorm::update(db, Thread)
+                .set(Thread.name, "matched".to_string())
+                .condition(Thread.posts.title.equals("match"))
+        },
+        r#"UPDATE "thread" SET "name" = $1 FROM "post" AS b WHERE (("b".thread = "thread".id) AND (("b".title = $2)));"#,
+        r#"UPDATE OR ABORT "thread" SET "name" = ? FROM "post" AS b WHERE (("b".thread = "thread".id) AND (("b".title = ?)));"#,
+    );
+}
+
+#[test]
+fn update_without_joins_is_unchanged() {
+    assert_sql(
+        |db| {
+            rorm::update(db, Post)
+                .set(Post.title, "new".to_string())
+                .condition(Post.id.equals(1))
+        },
+        r#"UPDATE "post" SET "title" = $1 WHERE ("post".id = $2);"#,
+        r#"UPDATE OR ABORT "post" SET "title" = ? WHERE ("post".id = ?);"#,
+    );
+    assert_sql(
+        |db| {
+            rorm::update(db, Post)
+                .set(Post.title, "new".to_string())
+                .all()
+        },
+        r#"UPDATE "post" SET "title" = $1;"#,
+        r#"UPDATE OR ABORT "post" SET "title" = ?;"#,
+    );
+}
+
+#[test]
+fn update_bind_parameters_in_text_order() {
+    custom_panic_hook();
+
+    let query = |db| {
+        rorm::update(db, PlacedPixel)
+            .set(PlacedPixel.pos, Position { x: 1, y: 2 })
+            .set(PlacedPixel.color, Color { r: 3, g: 4, b: 5 })
+            .condition(rorm::and!(
+                PlacedPixel.placed_by.name.equals("alice"),
+                PlacedPixel.pos.x.equals(6),
+            ))
+    };
+    // SET values first, then the condition's
+    let values = [
+        "I16(1)",
+        "I16(2)",
+        "I16(3)",
+        "I16(4)",
+        "I16(5)",
+        "String(\"alice\")",
+        "I16(6)",
+    ];
+
+    let postgres = get_statement(DBImpl::Postgres, query);
+    assert_eq!(
+        postgres.query,
+        r#"UPDATE "placed_px" SET "pos_x" = $1, "pos_y" = $2, "color_r" = $3, "color_g" = $4, "color_b" = $5 FROM "user" AS b WHERE (("b".id = "placed_px".placed_by) AND ((("b".name = $6) AND ("placed_px".pos_x = $7))));"#
+    );
+    assert_eq!(postgres.values, values);
+
+    #[cfg(feature = "all-drivers")]
+    {
+        let sqlite = get_statement(DBImpl::SQLite, query);
+        assert_eq!(
+            sqlite.query,
+            r#"UPDATE OR ABORT "placed_px" SET "pos_x" = ?, "pos_y" = ?, "color_r" = ?, "color_g" = ?, "color_b" = ? FROM "user" AS b WHERE (("b".id = "placed_px".placed_by) AND ((("b".name = ?) AND ("placed_px".pos_x = ?))));"#
+        );
+        assert_eq!(sqlite.values, values);
+    }
+}
+
 /// Asserts the SQL `query` hands to the executor for each dialect
 ///
 /// The SQLite variant is only checked, if the SQLite driver is enabled.
@@ -217,22 +333,37 @@ fn get_sql<F>(dialect: DBImpl, query: impl FnOnce(MockDb) -> F) -> String
 where
     F: Future,
 {
+    get_statement(dialect, query).query
+}
+
+/// Gets the statement `query` hands to the executor
+fn get_statement<F>(dialect: DBImpl, query: impl FnOnce(MockDb) -> F) -> Sql
+where
+    F: Future,
+{
     let mut fut = pin!(query(MockDb(dialect)));
     let mut ctx = Context::from_waker(Waker::noop());
     match catch_unwind(AssertUnwindSafe(|| fut.as_mut().poll(&mut ctx))) {
         Ok(_) => unreachable!(),
         Err(panic) => match panic.downcast::<Sql>() {
-            Ok(x) => x.0,
+            Ok(x) => *x,
             Err(x) => resume_unwind(x),
         },
     }
 }
 
 struct MockDb(DBImpl);
-struct Sql(String);
+
+/// Statement captured by [`MockDb`]
+struct Sql {
+    query: String,
+    /// The bind parameters formatted using `Debug`
+    values: Vec<String>,
+}
 impl<'a> Executor<'a> for MockDb {
-    fn fetch_generic(self, query: String, _values: Vec<Value<'_>>) -> FetchGeneric<'a> {
-        panic::panic_any(Sql(query))
+    fn fetch_generic(self, query: String, values: Vec<Value<'_>>) -> FetchGeneric<'a> {
+        let values = values.iter().map(|value| format!("{value:?}")).collect();
+        panic::panic_any(Sql { query, values })
     }
 
     fn dialect(&self) -> DBImpl {

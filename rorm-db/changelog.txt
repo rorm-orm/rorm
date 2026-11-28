@@ -9,9 +9,10 @@ Since 0.13.1
     - Replaced `execute` method with many `fetch_...` methods
 - Fixed SQLite's UPDATE statement not quoting its table name
     Updates on tables whose name is an SQL keyword (e.g. `group`) failed with a syntax error.
-- Added joins to `database::delete`
+- Added joins to `database::delete` and `database::update`
     - Added `Joins` bundling the join tables with the target table's primary key
-    - This is a breaking change: `delete` takes an `Option<Joins>` before its condition
-    - rorm-sql: Added `Delete::join_tables`
+    - This is a breaking change: `delete` and `update` take an `Option<Joins>` before their condition
+    - rorm-sql: Added `Delete::join_tables` and `Update::join_tables`
         Only `JoinType::Join` (INNER) is supported for now.
         Postgres renders `DELETE ... USING ...`, SQLite `DELETE ... WHERE EXISTS (SELECT 1 FROM ...)`.
+        Both render `UPDATE ... SET ... FROM ...`.
