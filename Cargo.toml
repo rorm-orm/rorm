@@ -160,8 +160,8 @@ rorm-macro-impl = { path = "./rorm-macro-impl" }
 
 tokio = { version = "~1", features = ["macros"] }
 proc-macro2 = { version = "~1" }
-syn = { version = "~2" } # Parse files, search for derives and format the expansion with prettyplease
-prettyplease = { version = "~0.2" } # Simple code formatter taking syn as input
+syn = { version = "~3" } # Parse files, search for derives and format the expansion with prettyplease
+prettyplease = { version = "~0.3" } # Simple code formatter taking syn as input
 trybuild = { version = "~1" } # Compiles a single rust file
 datatest-stable = { version = "~0.3" } # Test harness which generates cases from files
 

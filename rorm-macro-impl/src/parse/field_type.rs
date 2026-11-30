@@ -32,10 +32,11 @@ pub fn parse_field_type(tokens: TokenStream) -> darling::Result<ParsedFieldType>
             let Field {
                 attrs,
                 vis,
-                mutability: _,
+                modifiers: _,
                 ident,
                 colon_token: _,
                 ty,
+                default: _,
             } = field;
             let Some(annos) = errors.handle(FieldTypeFieldAnnotations::from_attributes(&attrs))
             else {

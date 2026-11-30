@@ -30,10 +30,11 @@ pub fn parse_model(tokens: TokenStream) -> darling::Result<ParsedModel> {
             let Field {
                 attrs,
                 vis,
-                mutability: _,
+                modifiers: _,
                 ident,
                 colon_token: _,
                 ty,
+                default: _,
             } = field;
             let Some(annos) = errors.handle(ModelFieldAnnotations::from_attributes(&attrs)) else {
                 continue;

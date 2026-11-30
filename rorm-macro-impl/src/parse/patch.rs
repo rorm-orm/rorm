@@ -39,10 +39,11 @@ pub fn parse_patch(tokens: TokenStream) -> darling::Result<ParsedPatch> {
             let Field {
                 attrs,
                 vis: _,
-                mutability: _,
+                modifiers: _,
                 ident,
                 colon_token: _,
                 ty,
+                default: _,
             } = field;
 
             // Patch fields don't accept annotations
