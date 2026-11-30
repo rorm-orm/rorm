@@ -1,8 +1,6 @@
 //! This crate tries to follow the base layout proposed by a [ferrous-systems.com](https://ferrous-systems.com/blog/testing-proc-macros/#the-pipeline) blog post.
 extern crate proc_macro;
 use proc_macro::TokenStream;
-use proc_macro2::Span;
-use quote::quote;
 
 #[proc_macro_derive(DbEnum)]
 pub fn derive_db_enum(input: TokenStream) -> TokenStream {
@@ -22,31 +20,6 @@ pub fn derive_patch(input: TokenStream) -> TokenStream {
 #[proc_macro_derive(FieldType, attributes(rorm))]
 pub fn derive_field_type(input: TokenStream) -> TokenStream {
     rorm_macro_impl::derive_field_type(input.into(), rorm_macro_impl::MacroConfig::default()).into()
-}
-
-#[proc_macro_attribute]
-pub fn rorm_main(args: TokenStream, item: TokenStream) -> TokenStream {
-    let main = syn::parse_macro_input!(item as syn::ItemFn);
-    let feature = syn::parse::<syn::LitStr>(args)
-        .unwrap_or_else(|_| syn::LitStr::new("rorm-main", Span::call_site()));
-
-    (if main.sig.ident == "main" {
-        quote! {
-            #[cfg(feature = #feature)]
-            fn main() -> Result<(), String> {
-                let mut file = ::std::fs::File::create(".models.json").map_err(|err| err.to_string())?;
-                ::rorm::write_models(&mut file)?;
-                return Ok(());
-            }
-            #[cfg(not(feature = #feature))]
-            #main
-        }
-    } else {
-        quote! {
-            compile_error!("only allowed on main function");
-            #main
-        }
-    }).into()
 }
 
 /// ```ignored

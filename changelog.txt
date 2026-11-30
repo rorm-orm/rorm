@@ -48,6 +48,7 @@ Since 0.12.0
 - Added support for relation paths in `delete`'s and `update`'s conditions
     Like in `query`, they are joined INNER:
     A row whose foreign key is `NULL` never matches a condition using that path, even inside `or!`.
+- Removed deprecated rorm main macro
 
 Notes for publishing
 --------------------

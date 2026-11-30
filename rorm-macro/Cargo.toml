@@ -16,10 +16,3 @@ proc-macro = true
 
 [dependencies]
 rorm-macro-impl = { version = "~0.12", path = "../rorm-macro-impl" }
-
-# syn builds rust syntax trees from strings or tokenstream
-syn = { version = "~2", features = ["full", "visit-mut"] }
-# quote provides a macro to write rust code with template variables which then produces a tokenstream
-quote = { version = "~1" }
-# a higher level wrapper for rust's proc-macro which is used by syn and quote
-proc-macro2 = { version = "~1" }
