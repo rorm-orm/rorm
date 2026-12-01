@@ -257,6 +257,19 @@ impl<T: FieldType> FieldType for Option<T> {
     }
 
     fn decode(row: &Row, index: usize) -> Result<Self, RowError<'static>> {
+        if <T::Columns as Columns>::NUM > 1 {
+            let mut all_null = true;
+            for di in 0..<T::Columns as Columns>::NUM {
+                if !row.is_null(index + di)? {
+                    all_null = false;
+                    break;
+                }
+            }
+            if all_null {
+                return Ok(None);
+            }
+        }
+
         T::decode(row, index)
             .map(Some)
             .or_else(|error| match error {

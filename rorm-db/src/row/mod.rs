@@ -3,6 +3,7 @@
 pub use self::error::*;
 pub use self::index::*;
 use crate::internal::any::{AnyDecode, AnyRow, AnyType};
+use sqlx::ValueRef;
 
 mod error;
 mod get;
@@ -25,6 +26,16 @@ impl Row {
             AnyRow::Postgres(row) => get::postgres(row, index.into()),
             #[cfg(feature = "sqlite")]
             AnyRow::Sqlite(row) => get::sqlite(row, index.into()),
+        }
+    }
+
+    /// Index into the database row and checks for `NULL`.
+    pub fn is_null<'i>(&self, index: impl Into<RowIndex<'i>>) -> Result<bool, RowError<'i>> {
+        match &self.0 {
+            #[cfg(feature = "postgres")]
+            AnyRow::Postgres(row) => get::try_get_raw(row, index.into()).map(|x| x.is_null()),
+            #[cfg(feature = "sqlite")]
+            AnyRow::Sqlite(row) => get::try_get_raw(row, index.into()).map(|x| x.is_null()),
         }
     }
 }

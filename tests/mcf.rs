@@ -198,16 +198,11 @@ async fn round_trip_opt_mcf_all_opt(db: TestDb) {
     )
     .await;
 
-    // This is not the desired behavior! It should return as `field: None`.
     round_trip(
         &db,
         Object {
             id: 5,
-            field: Some(McfAllOpt {
-                int: None,
-                string: None,
-                float: None,
-            }),
+            field: None::<McfAllOpt>,
         },
     )
     .await;

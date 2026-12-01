@@ -81,7 +81,7 @@ fn is_option<T>() -> bool {
     type_name::<T>().starts_with(prefix)
 }
 
-fn try_get_raw<'r, 'i, D, R>(
+pub(crate) fn try_get_raw<'r, 'i, D, R>(
     row: &'r R,
     index: RowIndex<'i>,
 ) -> Result<D::ValueRef<'r>, RowError<'i>>
