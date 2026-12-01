@@ -49,6 +49,11 @@ Since 0.12.0
     Like in `query`, they are joined INNER:
     A row whose foreign key is `NULL` never matches a condition using that path, even inside `or!`.
 - Removed deprecated rorm main macro
+- Added `Model.count()` selecting `COUNT(*)`
+    Counting rows this way can be much cheaper than counting a column (`Model.id.count()`).
+- rorm-db: `ColumnSelector` is now an alias for rorm-sql's new `SelectExpr` enum (breaking)
+    Columns are selected with `SelectExpr::Column(SelectColumnData { .. })`,
+    the new `SelectExpr::CountAll` selects `COUNT(*)`.
 
 Notes for publishing
 --------------------

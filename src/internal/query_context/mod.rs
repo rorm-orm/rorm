@@ -69,7 +69,7 @@ impl<'v> QueryContext<'v> {
 
         self.span.in_scope(|| {
             for column_name in F::EFFECTIVE_NAMES {
-                self.selects.push(Select {
+                self.selects.push(Select::Column {
                     table_name: path_id,
                     column_name,
                     aggregation: None,
@@ -96,7 +96,7 @@ impl<'v> QueryContext<'v> {
         let [column_name] = I::Field::EFFECTIVE_NAMES;
         let index = self.selects.len();
 
-        self.selects.push(Select {
+        self.selects.push(Select::Column {
             table_name: path_id,
             column_name,
             aggregation: Some(column.sql),
@@ -111,6 +111,18 @@ impl<'v> QueryContext<'v> {
                 "QueryContext::select_aggregation"
             )
         });
+
+        index
+    }
+
+    /// Adds a `COUNT(*)` to select returning its index
+    pub fn select_count_all(&mut self) -> usize {
+        let index = self.selects.len();
+
+        self.selects.push(Select::CountAll);
+
+        self.span
+            .in_scope(|| trace!(index, "QueryContext::select_count_all"));
 
         index
     }
@@ -187,20 +199,23 @@ impl<'v> QueryContext<'v> {
     pub fn get_selects(&self) -> Vec<rorm_db::database::ColumnSelector<'_>> {
         self.selects
             .iter()
-            .map(
-                |Select {
-                     table_name,
-                     column_name,
-                     aggregation,
-                 }| {
-                    rorm_db::database::ColumnSelector {
+            .map(|select| match select {
+                Select::Column {
+                    table_name,
+                    column_name,
+                    aggregation,
+                } => rorm_db::database::ColumnSelector::Column(
+                    rorm_db::sql::select_column::SelectColumnData {
                         table_name: Some(self.join_aliases.get(table_name).unwrap()),
                         column_name,
                         select_alias: None,
                         aggregation: *aggregation,
-                    }
-                },
-            )
+                    },
+                ),
+                Select::CountAll => {
+                    rorm_db::database::ColumnSelector::CountAll { select_alias: None }
+                }
+            })
             .collect()
     }
 
@@ -272,20 +287,27 @@ impl<'v> QueryContext<'v> {
         }
 
         let mut returning = Vec::with_capacity(self.selects.len());
-        let table_name = self.selects.first()?.table_name;
+        let mut first_table_name = None;
         for select in &self.selects {
             // Disallow aggregation
-            if select.aggregation.is_some() {
+            let Select::Column {
+                table_name,
+                column_name,
+                aggregation: None,
+            } = select
+            else {
                 return None;
-            }
+            };
 
             // Disallow different tables (theoretically unnecessary?)
-            if select.table_name != table_name {
+            if *first_table_name.get_or_insert(*table_name) != *table_name {
                 return None;
             }
 
-            returning.push(select.column_name.as_str());
+            returning.push(column_name.as_str());
         }
+        // Disallow empty selects
+        first_table_name?;
         Some(returning)
     }
 
@@ -326,8 +348,12 @@ impl<'v> QueryContext<'v> {
     ///     let mut ctx = ctx.with_base_path::<(__Comment_user, Comment)>();
     ///     User.group.name.select(&mut *ctx);
     /// }
+    /// use rorm::db::database::ColumnSelector;
+    ///
     /// let selects = ctx.get_selects();
-    /// assert_eq!(selects[0].table_name, selects[1].table_name);
+    /// let ColumnSelector::Column(first) = selects[0] else { unreachable!() };
+    /// let ColumnSelector::Column(second) = selects[1] else { unreachable!() };
+    /// assert_eq!(first.table_name, second.table_name);
     /// ```
     pub fn with_base_path<'ctx, P: Path>(&'ctx mut self) -> WithBasePath<'ctx, 'v> {
         let new_base_path = P::add_to_context(self);
@@ -475,10 +501,13 @@ impl<'v> ConditionBuilder<'_, 'v> {
 }
 
 #[derive(Debug, Clone)]
-struct Select {
-    table_name: PathId,
-    column_name: ColumnName,
-    aggregation: Option<rorm_db::sql::aggregation::SelectAggregator>,
+enum Select {
+    Column {
+        table_name: PathId,
+        column_name: ColumnName,
+        aggregation: Option<rorm_db::sql::aggregation::SelectAggregator>,
+    },
+    CountAll,
 }
 
 #[derive(Debug, Clone)]
