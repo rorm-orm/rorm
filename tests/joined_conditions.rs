@@ -14,8 +14,8 @@ use rorm::db::sql::conditional::{
 };
 use rorm::db::sql::join_table::JoinType;
 use rorm::db::sql::value::Value;
-use rorm::prelude::*;
-use rorm::testing::ModelSelection;
+use rorm::prelude::{BackRef, ForeignModelByField};
+use rorm::testing::{ModelSelection, TestDb};
 use rorm::{and, delete, insert, or, query, update, Database};
 use rorm_db::Executor;
 
@@ -23,58 +23,11 @@ use crate::common::forum::{Comment, Post, Thread, User};
 
 mod common;
 
-/// Generates a test per database for each async function `fn(Database)`
-///
-/// The database is fresh and contains the data inserted by [`insert_forum`].
-macro_rules! test_all_databases {
-    ($($test:ident),+ $(,)?) => {
-        #[cfg(feature = "all-drivers")]
-        mod sqlite {
-            $(
-                #[tokio::test]
-                async fn $test() {
-                    let db = rorm::testing::sqlite_in_memory(super::forum()).await.unwrap();
-                    super::insert_forum(&db).await;
-                    super::$test(db.clone()).await;
-                    db.close().await;
-                }
-            )+
-        }
+#[rorm_macro::test]
+async fn delete_multi_step_path(db: TestDb) {
+    let db = db.prepare(forum()).await;
+    insert_forum(&db).await;
 
-        mod postgres {
-            $(
-                #[tokio::test]
-                async fn $test() {
-                    rorm::testing::postgres_tmp_dir(super::forum(), |db| async move {
-                        super::insert_forum(&db).await;
-                        super::$test(db).await;
-                    })
-                    .await
-                    .unwrap();
-                }
-            )+
-        }
-    };
-}
-
-test_all_databases! {
-    delete_multi_step_path,
-    delete_back_ref_counts_target_rows,
-    delete_mixed_own_and_joined_condition,
-    delete_null_foreign_key_never_matches,
-    delete_in_transaction,
-    update_multi_step_path,
-    update_back_ref_counts_target_rows,
-    update_mixed_own_and_joined_condition,
-    update_null_foreign_key_never_matches,
-    update_in_transaction,
-    rorm_db_delete_left_join_matches_null_foreign_key,
-    rorm_db_update_left_join_matches_null_foreign_key,
-    rorm_db_delete_multi_step_left_join,
-    rorm_db_update_multi_step_left_join,
-}
-
-async fn delete_multi_step_path(db: Database) {
     let deleted = delete(&db, Comment)
         .condition(Comment.post.thread.author.name.equals("alice"))
         .await
@@ -83,7 +36,11 @@ async fn delete_multi_step_path(db: Database) {
     assert_eq!(comment_ids(&db).await, [3]);
 }
 
-async fn delete_back_ref_counts_target_rows(db: Database) {
+#[rorm_macro::test]
+async fn delete_back_ref_counts_target_rows(db: TestDb) {
+    let db = db.prepare(forum()).await;
+    insert_forum(&db).await;
+
     // Thread 1 has two matching posts and thread 2 one,
     // so there are 3 joined rows for 2 threads.
     let deleted = delete(&db, Thread)
@@ -94,7 +51,11 @@ async fn delete_back_ref_counts_target_rows(db: Database) {
     assert_eq!(thread_ids(&db).await, [3]);
 }
 
-async fn delete_mixed_own_and_joined_condition(db: Database) {
+#[rorm_macro::test]
+async fn delete_mixed_own_and_joined_condition(db: TestDb) {
+    let db = db.prepare(forum()).await;
+    insert_forum(&db).await;
+
     // The title matches posts 2, 3 and 4, the thread's name posts 1, 2 and 3
     let deleted = delete(&db, Post)
         .condition(and!(
@@ -109,7 +70,11 @@ async fn delete_mixed_own_and_joined_condition(db: Database) {
 
 /// Relation paths are joined INNER,
 /// so a row whose foreign key is `NULL` never matches a condition using that path, even inside `or!`.
-async fn delete_null_foreign_key_never_matches(db: Database) {
+#[rorm_macro::test]
+async fn delete_null_foreign_key_never_matches(db: TestDb) {
+    let db = db.prepare(forum()).await;
+    insert_forum(&db).await;
+
     // Post 3 has no editor
     let deleted = delete(&db, Post)
         .condition(or!(Post.editor.name.equals("bob"), Post.id.equals(3)))
@@ -119,7 +84,11 @@ async fn delete_null_foreign_key_never_matches(db: Database) {
     assert_eq!(post_ids(&db).await, [1, 3, 4, 5]);
 }
 
-async fn delete_in_transaction(db: Database) {
+#[rorm_macro::test]
+async fn delete_in_transaction(db: TestDb) {
+    let db = db.prepare(forum()).await;
+    insert_forum(&db).await;
+
     let mut tx = db.start_transaction().await.unwrap();
     let deleted = delete(&mut tx, Post)
         .condition(Post.thread.name.equals("rust"))
@@ -132,7 +101,11 @@ async fn delete_in_transaction(db: Database) {
     assert_eq!(post_ids(&db).await, [1, 2, 3, 4, 5]);
 }
 
-async fn update_multi_step_path(db: Database) {
+#[rorm_macro::test]
+async fn update_multi_step_path(db: TestDb) {
+    let db = db.prepare(forum()).await;
+    insert_forum(&db).await;
+
     let updated = update(&db, Comment)
         .set(Comment.text, "hidden".to_string())
         .condition(Comment.post.thread.author.name.equals("alice"))
@@ -145,7 +118,11 @@ async fn update_multi_step_path(db: Database) {
     );
 }
 
-async fn update_back_ref_counts_target_rows(db: Database) {
+#[rorm_macro::test]
+async fn update_back_ref_counts_target_rows(db: TestDb) {
+    let db = db.prepare(forum()).await;
+    insert_forum(&db).await;
+
     // Thread 1 has two matching posts and thread 2 one,
     // so there are 3 joined rows for 2 threads.
     let updated = update(&db, Thread)
@@ -157,7 +134,11 @@ async fn update_back_ref_counts_target_rows(db: Database) {
     assert_eq!(thread_names(&db).await, ["matched", "matched", "music"]);
 }
 
-async fn update_mixed_own_and_joined_condition(db: Database) {
+#[rorm_macro::test]
+async fn update_mixed_own_and_joined_condition(db: TestDb) {
+    let db = db.prepare(forum()).await;
+    insert_forum(&db).await;
+
     // The title matches posts 2, 3 and 4, the thread's name posts 1, 2 and 3
     let updated = update(&db, Post)
         .set(Post.title, "updated".to_string())
@@ -176,7 +157,11 @@ async fn update_mixed_own_and_joined_condition(db: Database) {
 
 /// Relation paths are joined INNER,
 /// so a row whose foreign key is `NULL` never matches a condition using that path, even inside `or!`.
-async fn update_null_foreign_key_never_matches(db: Database) {
+#[rorm_macro::test]
+async fn update_null_foreign_key_never_matches(db: TestDb) {
+    let db = db.prepare(forum()).await;
+    insert_forum(&db).await;
+
     // Post 3 has no editor
     let updated = update(&db, Post)
         .set(Post.title, "updated".to_string())
@@ -190,7 +175,11 @@ async fn update_null_foreign_key_never_matches(db: Database) {
     );
 }
 
-async fn update_in_transaction(db: Database) {
+#[rorm_macro::test]
+async fn update_in_transaction(db: TestDb) {
+    let db = db.prepare(forum()).await;
+    insert_forum(&db).await;
+
     let mut tx = db.start_transaction().await.unwrap();
     let updated = update(&mut tx, Post)
         .set(Post.title, "rusty".to_string())

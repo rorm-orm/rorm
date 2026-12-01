@@ -1,8 +1,5 @@
 //! This crate tries to follow the base layout proposed by a [ferrous-systems.com](https://ferrous-systems.com/blog/testing-proc-macros/#the-pipeline) blog post.
 
-use proc_macro2::TokenStream;
-use quote::quote;
-
 use crate::analyze::field_type::analyze_field_type;
 use crate::analyze::model::analyze_model;
 use crate::generate::db_enum::generate_db_enum;
@@ -13,6 +10,9 @@ use crate::parse::db_enum::parse_db_enum;
 use crate::parse::field_type::parse_field_type;
 use crate::parse::model::parse_model;
 use crate::parse::patch::parse_patch;
+use proc_macro2::TokenStream;
+use quote::quote;
+use syn::ItemFn;
 
 mod analyze;
 mod generate;
@@ -48,6 +48,33 @@ pub fn derive_field_type(input: TokenStream, config: MacroConfig) -> TokenStream
     match parse_field_type(input).and_then(analyze_field_type) {
         Ok(model) => generate_field_type(&model, &config),
         Err(error) => error.write_errors(),
+    }
+}
+
+/// Implementation of `rorm`'s `#[test]` macro
+pub fn test(input: TokenStream) -> TokenStream {
+    let item_fn: ItemFn = match syn::parse2(input) {
+        Ok(x) => x,
+        Err(x) => return x.into_compile_error(),
+    };
+    let name = &item_fn.sig.ident;
+    quote! {
+        mod #name {
+            use super::*;
+
+            #item_fn
+
+            #[cfg(feature = "all-drivers")]
+            #[tokio::test]
+            async fn sqlite() {
+                rorm::testing::TestDb::sqlite(#name).await
+            }
+
+            #[tokio::test]
+            async fn postgres() {
+                rorm::testing::TestDb::postgres(#name).await
+            }
+        }
     }
 }
 

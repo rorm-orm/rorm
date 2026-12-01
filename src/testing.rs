@@ -4,6 +4,7 @@ use crate::crud::selector::Selector;
 use crate::Model;
 use rorm_cli::make_migrations::{run_make_migrations, MakeMigrationsOptions};
 use rorm_cli::migrate::apply::apply_operation;
+use rorm_db::sql::DBImpl;
 use rorm_db::{Database, DatabaseConfiguration};
 use rorm_declaration::config::DatabaseDriver;
 use rorm_declaration::imr;
@@ -434,4 +435,38 @@ pub fn models_to_initial_migration(models: Vec<imr::Model>) -> io::Result<Migrat
 /// The name was chosen as short as possible, such that more assertions using it can fit in one line.
 pub fn e(error: impl ToString + Sized) -> &'static str {
     error.to_string().leak()
+}
+
+/// Wrapper around [`sqlite_in_memory`] and [`postgres_tmp_dir`]
+/// tailored to the experimental #[test] macro.
+pub struct TestDb {
+    db: Database,
+}
+impl TestDb {
+    /// Executes `run` with an SQLite
+    #[cfg(feature = "all-drivers")]
+    pub async fn sqlite<F: Future<Output = ()>>(run: impl FnOnce(Self) -> F) {
+        let db = sqlite_in_memory(())
+            .await
+            .expect("Failed to create testing sqlite");
+        run(Self { db }).await;
+    }
+
+    /// Executes `run` with a Postgres
+    pub async fn postgres<F: Future<Output = ()>>(run: impl FnOnce(Self) -> F) {
+        postgres_tmp_dir((), |db| run(Self { db }))
+            .await
+            .expect("Failed to create testing postgres");
+    }
+
+    /// Prepares the database to handle the `models` and returns the actual `Database`
+    ///
+    /// This forces the test function to specify its `models` once at the start of its body.
+    pub async fn prepare(self, models: impl ModelSelection) -> Database {
+        apply_models(&self.db, models)
+            .await
+            .expect("Failed to apply models");
+
+        self.db
+    }
 }

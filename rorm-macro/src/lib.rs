@@ -22,6 +22,23 @@ pub fn derive_field_type(input: TokenStream) -> TokenStream {
     rorm_macro_impl::derive_field_type(input.into(), rorm_macro_impl::MacroConfig::default()).into()
 }
 
+/// This macro is experimental!
+///
+/// It is used to run `rorm`'s own unit tests both against an SQLite and a Postgres.
+///
+/// ```rust,ignored
+/// #[rorm::test]
+/// async fn some_test(db: TestDb) {
+///     let db = db.prepare((ModelA, ModelB)).await;
+///
+///     // ...
+/// }
+/// ```
+#[proc_macro_attribute]
+pub fn test(_args: TokenStream, input: TokenStream) -> TokenStream {
+    rorm_macro_impl::test(input.into()).into()
+}
+
 /// ```ignored
 /// impl_tuple!(some_macro, 2..5);
 ///
