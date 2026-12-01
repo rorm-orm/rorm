@@ -216,7 +216,11 @@ fn editor_is_bob_or_post_3() -> Condition<'static> {
     ])
 }
 
-async fn rorm_db_delete_left_join_matches_null_foreign_key(db: Database) {
+#[rorm_macro::test]
+async fn rorm_db_delete_left_join_matches_null_foreign_key(db: TestDb) {
+    let db = db.prepare(forum()).await;
+    insert_forum(&db).await;
+
     let joins = left_join_editor();
     let deleted = rorm::db::database::delete(
         &db,
@@ -233,7 +237,11 @@ async fn rorm_db_delete_left_join_matches_null_foreign_key(db: Database) {
     assert_eq!(post_ids(&db).await, [1, 4, 5]);
 }
 
-async fn rorm_db_update_left_join_matches_null_foreign_key(db: Database) {
+#[rorm_macro::test]
+async fn rorm_db_update_left_join_matches_null_foreign_key(db: TestDb) {
+    let db = db.prepare(forum()).await;
+    insert_forum(&db).await;
+
     let joins = left_join_editor();
     let updated = rorm::db::database::update(
         &db,
@@ -280,7 +288,11 @@ fn multi_step_left_join<'a>() -> ([JoinTable<'a, 'a>; 2], Condition<'a>) {
     )
 }
 
-async fn rorm_db_delete_multi_step_left_join(db: Database) {
+#[rorm_macro::test]
+async fn rorm_db_delete_multi_step_left_join(db: TestDb) {
+    let db = db.prepare(forum()).await;
+    insert_forum(&db).await;
+
     let (joins, condition) = multi_step_left_join();
     let deleted = rorm::db::database::delete(
         &db,
@@ -297,7 +309,11 @@ async fn rorm_db_delete_multi_step_left_join(db: Database) {
     assert_eq!(thread_ids(&db).await, [2]);
 }
 
-async fn rorm_db_update_multi_step_left_join(db: Database) {
+#[rorm_macro::test]
+async fn rorm_db_update_multi_step_left_join(db: TestDb) {
+    let db = db.prepare(forum()).await;
+    insert_forum(&db).await;
+
     let (joins, condition) = multi_step_left_join();
     let updated = rorm::db::database::update(
         &db,
