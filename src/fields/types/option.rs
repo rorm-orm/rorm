@@ -257,7 +257,17 @@ impl<T: FieldType> FieldType for Option<T> {
     }
 
     fn decode(row: &Row, index: usize) -> Result<Self, RowError<'static>> {
-        if <T::Columns as Columns>::NUM > 1 {
+        // Single-column field (including no columns)
+        if <T::Columns as Columns>::NUM < 2 {
+            T::decode(row, index)
+                .map(Some)
+                .or_else(|error| match error {
+                    RowError::UnexpectedNull { .. } => Ok(None),
+                    _ => Err(error),
+                })
+        }
+        // Multi-column fields
+        else {
             let mut all_null = true;
             for di in 0..<T::Columns as Columns>::NUM {
                 if !row.is_null(index + di)? {
@@ -266,16 +276,19 @@ impl<T: FieldType> FieldType for Option<T> {
                 }
             }
             if all_null {
-                return Ok(None);
+                Ok(None)
+            } else {
+                T::decode(row, index)
+                    .map(Some)
+                    .map_err(|error| match error {
+                        RowError::UnexpectedNull { index } => RowError::Decode {
+                            index,
+                            source: "Inconsistent database: Mixed NULLs in an optional MCF".into(),
+                        },
+                        _ => error,
+                    })
             }
         }
-
-        T::decode(row, index)
-            .map(Some)
-            .or_else(|error| match error {
-                RowError::UnexpectedNull { .. } => Ok(None),
-                _ => Err(error),
-            })
     }
 
     type GetNames = T::GetNames;

@@ -9,7 +9,7 @@ use rorm::model::Identifiable;
 use rorm::testing::e;
 use rorm::testing::TestDb;
 use rorm::{FieldType, Model};
-use rorm_db::Database;
+use rorm_db::{Database, Executor};
 use std::fmt::Debug;
 
 #[derive(Model, PartialEq, Debug)]
@@ -225,6 +225,48 @@ async fn round_trip_mcf_with_foreign_model(db: TestDb) {
         },
     )
     .await;
+}
+
+#[rorm_macro::test]
+async fn decode_mixed_null_opt_mcf(db: TestDb) {
+    let db = db.prepare(()).await;
+
+    let row = db
+        .fetch_one("SELECT NULL, NULL, NULL;".to_owned(), Vec::new())
+        .await
+        .unwrap();
+    assert_eq!(<Option<BasicMcf>>::decode(&row, 0).map_err(e), Ok(None));
+
+    let row = db
+        .fetch_one("SELECT 1337, 'hello world', NULL;".to_owned(), Vec::new())
+        .await
+        .unwrap();
+    assert_eq!(
+        <Option<BasicMcf>>::decode(&row, 0).map_err(e),
+        Ok(Some(BasicMcf {
+            int: 1337,
+            string: "hello world".to_string(),
+            option: None,
+        }))
+    );
+
+    let row = db
+        .fetch_one("SELECT 1337, NULL, NULL;".to_owned(), Vec::new())
+        .await
+        .unwrap();
+    assert_eq!(
+        <Option<BasicMcf>>::decode(&row, 0).map_err(e),
+        Err("Couldn't decode column Position(1): Inconsistent database: Mixed NULLs in an optional MCF")
+    );
+
+    let row = db
+        .fetch_one("SELECT NULL, 'hello world', NULL;".to_owned(), Vec::new())
+        .await
+        .unwrap();
+    assert_eq!(
+        <Option<BasicMcf>>::decode(&row, 0).map_err(e),
+        Err("Couldn't decode column Position(0): Inconsistent database: Mixed NULLs in an optional MCF")
+    );
 }
 
 #[rorm_macro::test]
