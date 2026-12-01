@@ -61,6 +61,12 @@ impl ::std::ops::Deref for __BasicModel_ValueSpaceImpl {
         ::rorm::internal::ConstRef::REF
     }
 }
+impl __BasicModel_ValueSpaceImpl {
+    /// Counts the rows i.e. selects `COUNT(*)`
+    pub const fn count(self) -> ::rorm::crud::selector::CountAll<BasicModel> {
+        ::rorm::crud::selector::CountAll::new()
+    }
+}
 impl ::rorm::model::Model for BasicModel {
     type Primary = __BasicModel_id;
     type Fields<P: ::rorm::internal::relation_path::Path> = __BasicModel_Fields_Struct<

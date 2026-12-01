@@ -11,7 +11,7 @@ use rorm_sql::join_table::{JoinTableData, JoinTableImpl};
 use rorm_sql::ordering::OrderByEntry;
 #[cfg(feature = "postgres-only")]
 use rorm_sql::select::LockingClause;
-use rorm_sql::select_column::SelectColumnData;
+use rorm_sql::select_column::SelectExpr;
 use rorm_sql::update::Update;
 use rorm_sql::value::Value;
 use rorm_sql::DBImpl;
@@ -26,11 +26,11 @@ use crate::transaction::Transaction;
 use crate::transaction::TransactionError;
 
 /**
-Type alias for [`SelectColumnData`].
+Type alias for [`SelectExpr`].
 
 As all databases use currently the same fields, a type alias is sufficient.
 */
-pub type ColumnSelector<'a> = SelectColumnData<'a>;
+pub type ColumnSelector<'a> = SelectExpr<'a>;
 
 /**
 Type alias for [`JoinTableData`].
@@ -209,14 +209,7 @@ pub fn query<'exe, 'data, Q: QueryType<'exe>>(
 ) -> Q {
     let columns: Vec<_> = columns
         .iter()
-        .map(|c| {
-            executor.dialect().select_column(
-                c.table_name,
-                c.column_name,
-                c.select_alias,
-                c.aggregation,
-            )
-        })
+        .map(|c| executor.dialect().select_expr(*c))
         .collect();
     let joins = dialect_join_tables(executor.dialect(), joins);
     let mut q = executor

@@ -245,6 +245,9 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Returns the count of the number of times that the column is not null.
+    ///
+    /// If you just want to count rows, use `MyModel.count()` instead.
+    /// It produces `COUNT(*)` which the database can execute much more efficiently.
     pub fn count(self) -> AggregatedColumn<I, i64>
     where
         FieldType!(I): FieldCount,

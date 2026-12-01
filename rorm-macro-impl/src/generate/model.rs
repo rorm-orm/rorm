@@ -62,6 +62,12 @@ pub fn generate_model(model: &AnalyzedModel, config: &MacroConfig) -> TokenStrea
                 #rorm_path::internal::ConstRef::REF
             }
         }
+        impl #impl_generics #value_space_impl #type_generics #where_clause {
+            /// Counts the rows i.e. selects `COUNT(*)`
+            pub const fn count(self) -> #rorm_path::crud::selector::CountAll<#ident #type_generics> {
+                #rorm_path::crud::selector::CountAll::new()
+            }
+        }
         impl #impl_generics #rorm_path::model::Model for #ident #type_generics #where_clause {
             type Primary = #primary_struct #type_generics;
 
