@@ -1,9 +1,13 @@
-#![cfg(feature = "all-drivers")]
+//! Multi-column fields executed against real databases
+//!
+//! Every async test runs once per database (`sqlite::<test>` and `postgres::<test>`).
 
 use rorm::fields::proxy::{FieldProxy, FieldProxyImpl};
+use rorm::fields::types::{ForeignModel, ForeignModelByField};
 use rorm::internal::field::Field;
 use rorm::model::Identifiable;
-use rorm::testing::{e, sqlite_in_memory};
+use rorm::testing::e;
+use rorm::testing::TestDb;
 use rorm::{FieldType, Model};
 use rorm_db::Database;
 use std::fmt::Debug;
@@ -32,9 +36,26 @@ struct McfAllOpt {
     float: Option<f32>,
 }
 
-#[tokio::test]
-async fn round_trip_basic_mcf() {
-    let db = sqlite_in_memory((Object::<BasicMcf>,)).await.unwrap();
+#[derive(Model, PartialEq, Debug)]
+struct Owner {
+    #[rorm(primary_key)]
+    id: i64,
+
+    #[rorm(max_length = 255)]
+    name: String,
+}
+
+#[derive(FieldType, PartialEq, Debug)]
+#[rorm(experimental)]
+struct McfWithForeignModel {
+    #[rorm(on_delete = "Cascade")]
+    owner: ForeignModel<Owner>,
+    int: i32,
+}
+
+#[rorm_macro::test]
+async fn round_trip_basic_mcf(db: TestDb) {
+    let db = db.prepare((Object::<BasicMcf>,)).await;
 
     round_trip(
         &db,
@@ -50,11 +71,9 @@ async fn round_trip_basic_mcf() {
     .await;
 }
 
-#[tokio::test]
-async fn round_trip_opt_basic_mcf() {
-    let db = sqlite_in_memory((Object::<Option<BasicMcf>>,))
-        .await
-        .unwrap();
+#[rorm_macro::test]
+async fn round_trip_opt_basic_mcf(db: TestDb) {
+    let db = db.prepare((Object::<Option<BasicMcf>>,)).await;
 
     round_trip(
         &db,
@@ -79,9 +98,9 @@ async fn round_trip_opt_basic_mcf() {
     .await;
 }
 
-#[tokio::test]
-async fn round_trip_mcf_all_opt() {
-    let db = sqlite_in_memory((Object::<McfAllOpt>,)).await.unwrap();
+#[rorm_macro::test]
+async fn round_trip_mcf_all_opt(db: TestDb) {
+    let db = db.prepare((Object::<McfAllOpt>,)).await;
 
     round_trip(
         &db,
@@ -136,11 +155,9 @@ async fn round_trip_mcf_all_opt() {
     .await;
 }
 
-#[tokio::test]
-async fn round_trip_opt_mcf_all_opt() {
-    let db = sqlite_in_memory((Object::<Option<McfAllOpt>>,))
-        .await
-        .unwrap();
+#[rorm_macro::test]
+async fn round_trip_opt_mcf_all_opt(db: TestDb) {
+    let db = db.prepare((Object::<Option<McfAllOpt>>,)).await;
 
     round_trip(
         &db,
@@ -194,6 +211,97 @@ async fn round_trip_opt_mcf_all_opt() {
         },
     )
     .await;
+}
+
+#[rorm_macro::test]
+async fn round_trip_mcf_with_foreign_model(db: TestDb) {
+    let db = db.prepare((Owner, Object::<McfWithForeignModel>)).await;
+
+    insert_owners(&db).await;
+
+    round_trip(
+        &db,
+        Object {
+            id: 2,
+            field: McfWithForeignModel {
+                owner: ForeignModelByField(1),
+                int: 3,
+            },
+        },
+    )
+    .await;
+}
+
+#[rorm_macro::test]
+async fn condition_through_foreign_model_in_mcf(db: TestDb) {
+    let db = db.prepare((Owner, Object::<McfWithForeignModel>)).await;
+
+    insert_owners(&db).await;
+    insert_owned_objects(&db).await;
+
+    let ids = rorm::query(&db, Object::<McfWithForeignModel>.id)
+        .condition(
+            Object::<McfWithForeignModel>
+                .field
+                .owner
+                .name
+                .equals("alice"),
+        )
+        .order_asc(Object::<McfWithForeignModel>.id)
+        .all()
+        .await
+        .unwrap();
+    assert_eq!(ids, [1, 3]);
+}
+
+#[rorm_macro::test]
+async fn on_delete_cascade_through_mcf(db: TestDb) {
+    let db = db.prepare((Owner, Object::<McfWithForeignModel>)).await;
+
+    insert_owners(&db).await;
+    insert_owned_objects(&db).await;
+
+    let deleted = rorm::delete(&db, Owner)
+        .condition(Owner.name.equals("alice"))
+        .await
+        .unwrap();
+    assert_eq!(deleted, 1);
+
+    let ids = rorm::query(&db, Object::<McfWithForeignModel>.id)
+        .order_asc(Object::<McfWithForeignModel>.id)
+        .all()
+        .await
+        .unwrap();
+    assert_eq!(ids, [2]);
+}
+
+/// Inserts the owners `1: alice` and `2: bob`
+async fn insert_owners(db: &Database) {
+    let owner = |id, name: &str| Owner {
+        id,
+        name: name.to_string(),
+    };
+    rorm::insert(db, Owner)
+        .return_nothing()
+        .bulk([owner(1, "alice"), owner(2, "bob")])
+        .await
+        .unwrap();
+}
+
+/// Inserts the objects `1` and `3` owned by alice and `2` owned by bob
+async fn insert_owned_objects(db: &Database) {
+    let object = |id, owner| Object {
+        id,
+        field: McfWithForeignModel {
+            owner: ForeignModelByField(owner),
+            int: 0,
+        },
+    };
+    rorm::insert(db, Object::<McfWithForeignModel>)
+        .return_nothing()
+        .bulk([object(1, 1), object(2, 2), object(3, 1)])
+        .await
+        .unwrap();
 }
 
 async fn round_trip<T>(db: &Database, original: Object<T>)
