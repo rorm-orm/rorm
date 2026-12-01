@@ -49,6 +49,9 @@ Since 0.12.0
     Like in `query`, they are joined INNER:
     A row whose foreign key is `NULL` never matches a condition using that path, even inside `or!`.
 - Removed deprecated rorm main macro
+- Added `like_ignore_case` and `not_like_ignore_case` for nullable fields like `Option<String>`
+- Made `equals_ignore_case` accept `Option<&str>` for nullable fields:
+    `Some` never matches `NULL` and `None` only matches `NULL`.
 
 Notes for publishing
 --------------------
