@@ -26,7 +26,7 @@ pub fn derive_field_type(input: TokenStream) -> TokenStream {
 ///
 /// It is used to run `rorm`'s own unit tests both against an SQLite and a Postgres.
 ///
-/// ```rust,ignored
+/// ```ignored
 /// #[rorm::test]
 /// async fn some_test(db: TestDb) {
 ///     let db = db.prepare((ModelA, ModelB)).await;

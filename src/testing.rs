@@ -4,7 +4,6 @@ use crate::crud::selector::Selector;
 use crate::Model;
 use rorm_cli::make_migrations::{run_make_migrations, MakeMigrationsOptions};
 use rorm_cli::migrate::apply::apply_operation;
-use rorm_db::sql::DBImpl;
 use rorm_db::{Database, DatabaseConfiguration};
 use rorm_declaration::config::DatabaseDriver;
 use rorm_declaration::imr;
@@ -390,7 +389,7 @@ pub fn models_to_initial_migration(models: Vec<imr::Model>) -> io::Result<Migrat
     let model_file = temp_dir.join(format!(".models_{random}.json"));
     let migration_dir = temp_dir.join(format!(".migrations_{random}"));
 
-    let mut file = fs::File::create(&model_file)?;
+    let mut file = File::create(&model_file)?;
     serde_json::to_writer(&mut file, &imr::InternalModelFormat { models })?;
     file.flush()?;
     fs::create_dir(&migration_dir)?;
