@@ -153,7 +153,7 @@ fn option_ilike() {
 
     let sql = get_sql(DBImpl::Postgres, |db| {
         rorm::query(db, Nickname.id)
-            .condition(Nickname.name.equals_ignore_case(None))
+            .condition(Nickname.name.equals_ignore_case(None::<&str>))
             .all()
     });
     assert_eq!(
