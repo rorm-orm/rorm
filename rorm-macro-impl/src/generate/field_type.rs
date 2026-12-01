@@ -4,7 +4,7 @@ use quote::{format_ident, quote};
 use crate::analyze::field_type::{AnalyzedFieldAnnotations, AnalyzedFieldType};
 use crate::generate::utils::get_source;
 use crate::generate::SliceExt;
-use crate::parse::annotations::{Index, NamedIndex, OnAction};
+use crate::parse::annotations::OnAction;
 use crate::MacroConfig;
 
 pub fn generate_field_type(field_type: &AnalyzedFieldType, config: &MacroConfig) -> TokenStream {
@@ -225,27 +225,7 @@ fn generate_field_annotations(
         let literal = &default.literal;
         quote! {DefaultValue(#rorm_path::internal::hmr::annotations::DefaultValueData::#variant(#literal))}
     });
-    let index = index.as_ref().map(|Index(index)| {
-        match index {
-            None => {
-                quote! {Index(None)}
-            }
-
-            Some(NamedIndex {
-                     name,
-                     priority: None,
-                 }) => {
-                quote! { Index(Some(#rorm_path::internal::hmr::annotations::IndexData { name: #name, priority: None })) }
-            }
-
-            Some(NamedIndex {
-                     name,
-                     priority: Some(priority),
-                 }) => {
-                quote! { Index(Some(#rorm_path::internal::hmr::annotations::IndexData { name: #name, priority: Some(#priority) })) }
-            }
-        }
-    });
+    let index = index.then(|| quote! {Index(None)});
     let on_delete = on_delete
         .as_ref()
         .map(|OnAction(token)| quote! {OnDelete::#token});

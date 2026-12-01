@@ -3,7 +3,7 @@ use quote::format_ident;
 use syn::visit_mut::VisitMut;
 use syn::{LitInt, LitStr, Type, Visibility};
 
-use crate::parse::annotations::{Index, OnAction};
+use crate::parse::annotations::OnAction;
 use crate::parse::field_type::{
     FieldTypeAnnotations, FieldTypeFieldAnnotations, ParsedField, ParsedFieldType,
 };
@@ -125,5 +125,5 @@ pub struct AnalyzedFieldAnnotations {
     pub on_update: Option<OnAction>,
     pub default: Option<crate::parse::annotations::Default>,
     pub max_length: Option<LitInt>,
-    pub index: Option<Index>,
+    pub index: bool,
 }

@@ -2,7 +2,7 @@ use darling::FromAttributes;
 use proc_macro2::{Ident, TokenStream};
 use syn::{parse2, Field, ItemStruct, LitInt, LitStr, Type, Visibility};
 
-use crate::parse::annotations::{Default, Index, OnAction};
+use crate::parse::annotations::{Default, OnAction};
 use crate::parse::{check_non_generic, get_fields_named};
 
 pub fn parse_field_type(tokens: TokenStream) -> darling::Result<ParsedFieldType> {
@@ -123,12 +123,6 @@ pub struct FieldTypeFieldAnnotations {
 
     /// Parse the `#[rorm(index)]` annotation.
     ///
-    /// It accepts four different syntax's:
-    /// - `#[rorm(index)]`
-    /// - `#[rorm(index())]`
-    ///   *(semantically identical to first one)*
-    /// - `#[rorm(index(name = <string literal>))]`
-    /// - `#[rorm(index(name = <string literal>, priority = <integer literal>))]`
-    ///   *(insensitive to argument order)*
-    pub index: Option<Index>,
+    /// TODO: support composite indexes
+    pub index: bool,
 }
