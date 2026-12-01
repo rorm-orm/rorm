@@ -13,6 +13,8 @@
 
 use super::FieldType;
 use crate::conditions::{Binary, BinaryOperator, Column, Condition};
+#[cfg(feature = "postgres-only")]
+use crate::fields::proxy::escape_like;
 use crate::fields::proxy::{FieldProxy, FieldProxyImpl};
 use crate::internal::field::{Field, SingleColumnField};
 
@@ -130,6 +132,38 @@ pub trait FieldILike<'rhs, Rhs, Any = ()>: FieldType {
 
     /// Compare the field to another value using `NOT LIKE`
     fn field_not_ilike<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Self::NilCond<I>;
+}
+
+/// Trait for field types to implement a case-insensitive equality check.
+///
+/// **Read module notes, before using.**
+#[cfg(feature = "postgres-only")]
+pub trait FieldEqIgnoreCase<'rhs, Rhs, Any = ()>: FieldType {
+    /// Condition type returned from [`FieldEqIgnoreCase::field_equals_ignore_case`]
+    type EqicCond<I: FieldProxyImpl>: Condition<'rhs>;
+
+    /// Compare the field to another value while ignoring case
+    fn field_equals_ignore_case<I: FieldProxyImpl>(
+        field: FieldProxy<I>,
+        value: Rhs,
+    ) -> Self::EqicCond<I>;
+}
+
+// Impl FieldEqIgnoreCase<impl AsRef<str>> iff FieldILike<String>
+#[cfg(feature = "postgres-only")]
+impl<'rhs, Rhs, T, Any> FieldEqIgnoreCase<'rhs, Rhs, Any> for T
+where
+    Rhs: AsRef<str>,
+    T: FieldILike<'rhs, String, Any>,
+{
+    type EqicCond<I: FieldProxyImpl> = T::IliCond<I>;
+
+    fn field_equals_ignore_case<I: FieldProxyImpl>(
+        field: FieldProxy<I>,
+        value: Rhs,
+    ) -> Self::EqicCond<I> {
+        T::field_ilike(field, escape_like(value.as_ref()))
+    }
 }
 
 // TODO: null check, BETWEEN, IN

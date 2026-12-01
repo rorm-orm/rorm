@@ -10,6 +10,8 @@ use crate::fields::traits::into_value::IntoValue;
 use crate::fields::traits::simple::{SimpleFieldIn, SimpleFieldOrd};
 use crate::fields::traits::{Array, Columns, FieldEq, FieldIn, FieldLike, FieldOrd};
 use crate::fields::traits::{FieldColumns, FieldType};
+#[cfg(feature = "postgres-only")]
+use crate::fields::traits::{FieldEqIgnoreCase, FieldILike};
 use crate::fields::utils::const_fn::{ConstFn, Contains};
 use crate::internal::hmr::annotations::Annotations;
 use crate::internal::query_context::ConditionBuilder;
@@ -176,9 +178,73 @@ where
     }
 }
 
-/// Condition produced by `Option<T>`'s [`FieldEq`] (and c[`FieldLike`]) implementation
+#[cfg(feature = "postgres-only")]
+impl<'rhs, T, Rhs: 'rhs, Any> FieldILike<'rhs, Option<Rhs>, private::OptionFieldILike<Any>>
+    for Option<T>
+where
+    T: FieldType<Columns = Array<1>>,
+    T: FieldILike<'rhs, Rhs, Any>,
+{
+    type IliCond<I: FieldProxyImpl> =
+        OptionFieldEqCond<I, <T as FieldILike<'rhs, Rhs, Any>>::IliCond<I>>;
+
+    fn field_ilike<I: FieldProxyImpl>(
+        field: FieldProxy<I>,
+        value: Option<Rhs>,
+    ) -> Self::IliCond<I> {
+        OptionFieldEqCond {
+            not: false,
+            // where clause required `T` to be a single column field
+            column: field,
+            value: value.map(|value| <T as FieldILike<'rhs, Rhs, Any>>::field_ilike(field, value)),
+        }
+    }
+
+    type NilCond<I: FieldProxyImpl> =
+        OptionFieldEqCond<I, <T as FieldILike<'rhs, Rhs, Any>>::NilCond<I>>;
+
+    fn field_not_ilike<I: FieldProxyImpl>(
+        field: FieldProxy<I>,
+        value: Option<Rhs>,
+    ) -> Self::NilCond<I> {
+        OptionFieldEqCond {
+            not: true,
+            // where clause required `T` to be a single column field
+            column: field,
+            value: value
+                .map(|value| <T as FieldILike<'rhs, Rhs, Any>>::field_not_ilike(field, value)),
+        }
+    }
+}
+
+#[cfg(feature = "postgres-only")]
+impl<'rhs, T, Rhs: 'rhs, Any>
+    FieldEqIgnoreCase<'rhs, Option<Rhs>, private::OptionFieldEqIgnoreCase<Any>> for Option<T>
+where
+    T: FieldType<Columns = Array<1>>,
+    T: FieldEqIgnoreCase<'rhs, Rhs, Any>,
+{
+    type EqicCond<I: FieldProxyImpl> =
+        OptionFieldEqCond<I, <T as FieldEqIgnoreCase<'rhs, Rhs, Any>>::EqicCond<I>>;
+
+    fn field_equals_ignore_case<I: FieldProxyImpl>(
+        field: FieldProxy<I>,
+        value: Option<Rhs>,
+    ) -> Self::EqicCond<I> {
+        OptionFieldEqCond {
+            not: false,
+            // where clause required `T` to be a single column field
+            column: field,
+            value: value.map(|value| {
+                <T as FieldEqIgnoreCase<'rhs, Rhs, Any>>::field_equals_ignore_case(field, value)
+            }),
+        }
+    }
+}
+
+/// Condition produced by `Option<T>`'s [`FieldEq`], [`FieldLike`], `FieldILike` and `FieldEqIgnoreCase` implementations
 ///
-/// It wraps an optional condition produced by `T`'s `FieldEq` implementation.
+/// It wraps an optional condition produced by `T`'s implementation of one of the mentioned traits.
 ///
 /// On `None` it will emit a `IS NULL` (or `IS NOT NULL`) check.
 /// On `Some` it will use `T`'s condition after checking for `NULL` explicitly
@@ -317,4 +383,8 @@ mod private {
     pub struct OptionFieldIn<T>(PhantomData<T>);
     pub struct OptionFieldOrd<T>(PhantomData<T>);
     pub struct OptionFieldLike<T>(PhantomData<T>);
+    #[cfg(feature = "postgres-only")]
+    pub struct OptionFieldILike<T>(PhantomData<T>);
+    #[cfg(feature = "postgres-only")]
+    pub struct OptionFieldEqIgnoreCase<T>(PhantomData<T>);
 }

@@ -11,12 +11,12 @@ use rorm_db::sql::aggregation::SelectAggregator;
 use crate::conditions::{Binary, BinaryOperator, Value};
 use crate::conditions::{Column, Unary, UnaryOperator};
 use crate::crud::selector::{AggregatedColumn, PathedSelector, Selector};
-#[cfg(feature = "postgres-only")]
-use crate::fields::traits::FieldILike;
 use crate::fields::traits::{
     FieldAvg, FieldColumns, FieldCount, FieldEq, FieldIn, FieldLike, FieldMax, FieldMin, FieldOrd,
     FieldRegexp, FieldSum,
 };
+#[cfg(feature = "postgres-only")]
+use crate::fields::traits::{FieldEqIgnoreCase, FieldILike};
 use crate::fields::utils::column_name::ColumnName;
 use crate::internal::field::{Field, SingleColumnField};
 use crate::internal::relation_path::{Path, PathField};
@@ -368,14 +368,17 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Uses `ILIKE` to check whether the field is equal to the string `rhs` while ignoring case
-    pub fn equals_ignore_case<'rhs, Any>(
+    ///
+    /// On nullable fields `rhs` is an `Option`:
+    /// `Some` never matches `NULL` and `None` only matches `NULL`.
+    pub fn equals_ignore_case<'rhs, Rhs, Any>(
         self,
-        rhs: &str,
-    ) -> <FieldType!(I) as FieldILike<'rhs, String, Any>>::IliCond<I>
+        rhs: Rhs,
+    ) -> <FieldType!(I) as FieldEqIgnoreCase<'rhs, Rhs, Any>>::EqicCond<I>
     where
-        FieldType!(I): FieldILike<'rhs, String, Any>,
+        FieldType!(I): FieldEqIgnoreCase<'rhs, Rhs, Any>,
     {
-        self.like_ignore_case(escape_like(rhs))
+        <FieldType!(I)>::field_equals_ignore_case(self, rhs)
     }
 }
 
@@ -488,7 +491,7 @@ pub const fn columns<T: FieldProxyImpl>(
 }
 
 /// Escape the special character from an argument to `LIKE`
-fn escape_like(string: &str) -> String {
+pub(crate) fn escape_like(string: &str) -> String {
     string
         .replace('\\', r"\\")
         .replace('%', r"\%")

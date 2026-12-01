@@ -38,6 +38,16 @@ struct PlacedPixel {
     placed_by: ForeignModel<User>,
 }
 
+/// Has a nullable string to test the `LIKE` helpers' `NULL` handling
+#[derive(Model)]
+#[rorm(rename = "nick")]
+struct Nickname {
+    #[rorm(id)]
+    id: i64,
+    #[rorm(max_length = 255)]
+    name: Option<String>,
+}
+
 #[derive(FieldType, Default)] // Default has no meaning and is for easier insert test
 #[rorm(experimental)]
 struct Position {
@@ -122,6 +132,65 @@ fn main() {
     assert_eq!(
         sql,
         r#"UPDATE "px" SET "pos_x" = $1, "color_r" = $2, "color_g" = $3, "color_b" = $4;"#
+    );
+}
+
+#[test]
+#[cfg(feature = "postgres-only")]
+fn option_ilike() {
+    custom_panic_hook();
+
+    let statement = get_statement(DBImpl::Postgres, |db| {
+        rorm::query(db, Nickname.id)
+            .condition(Nickname.name.equals_ignore_case(Some("a_b")))
+            .all()
+    });
+    assert_eq!(
+        statement.query,
+        r#"SELECT "nick"."id" FROM "nick" WHERE (("nick".name IS NOT NULL) AND ("nick".name ILIKE $1));"#
+    );
+    assert_eq!(statement.values, [r#"String("a\\_b")"#]);
+
+    let sql = get_sql(DBImpl::Postgres, |db| {
+        rorm::query(db, Nickname.id)
+            .condition(Nickname.name.equals_ignore_case(None))
+            .all()
+    });
+    assert_eq!(
+        sql,
+        r#"SELECT "nick"."id" FROM "nick" WHERE ("nick".name IS NULL);"#
+    );
+
+    let sql = get_sql(DBImpl::Postgres, |db| {
+        rorm::query(db, Nickname.id)
+            .condition(Nickname.name.like_ignore_case(Some("%x%")))
+            .all()
+    });
+    assert_eq!(
+        sql,
+        r#"SELECT "nick"."id" FROM "nick" WHERE (("nick".name IS NOT NULL) AND ("nick".name ILIKE $1));"#
+    );
+
+    let sql = get_sql(DBImpl::Postgres, |db| {
+        rorm::query(db, Nickname.id)
+            .condition(Nickname.name.not_like_ignore_case(Some("%x%")))
+            .all()
+    });
+    assert_eq!(
+        sql,
+        r#"SELECT "nick"."id" FROM "nick" WHERE (("nick".name IS NULL) OR ("nick".name NOT ILIKE $1));"#
+    );
+
+    // Non-nullable fields keep accepting plain strings
+    let name = String::from("bob");
+    let sql = get_sql(DBImpl::Postgres, |db| {
+        rorm::query(db, User.id)
+            .condition(User.name.equals_ignore_case(&name))
+            .all()
+    });
+    assert_eq!(
+        sql,
+        r#"SELECT "user"."id" FROM "user" WHERE ("user".name ILIKE $1);"#
     );
 }
 
