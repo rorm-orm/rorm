@@ -90,8 +90,11 @@ async fn sqlite_update_keyword_table() {
         .unwrap();
     assert_eq!(affected, 1);
 
-    let mut groups = rorm::query(&db, Group).all().await.unwrap();
-    groups.sort_by_key(|group| group.id);
+    let groups = rorm::query(&db, Group)
+        .order_asc(Group.id)
+        .all()
+        .await
+        .unwrap();
     assert_eq!(
         groups,
         [
@@ -105,15 +108,54 @@ async fn sqlite_update_keyword_table() {
             },
         ]
     );
+}
 
-    /// Its table name `group` is an SQL keyword
-    #[derive(Model, Debug, Eq, PartialEq)]
-    struct Group {
-        #[rorm(primary_key)]
-        id: i64,
-        #[rorm(max_length = 255)]
-        name: String,
-    }
+#[tokio::test]
+async fn sqlite_order_by_keyword_table() {
+    let db = sqlite_in_memory((Group,)).await.unwrap();
+
+    // Name order differs from insertion (and primary key) order
+    rorm::insert(&db, Group)
+        .return_nothing()
+        .bulk([
+            Group {
+                id: 1,
+                name: "b".to_string(),
+            },
+            Group {
+                id: 2,
+                name: "c".to_string(),
+            },
+            Group {
+                id: 3,
+                name: "a".to_string(),
+            },
+        ])
+        .await
+        .unwrap();
+
+    let ascending = rorm::query(&db, Group.id)
+        .order_asc(Group.name)
+        .all()
+        .await
+        .unwrap();
+    assert_eq!(ascending, [3, 1, 2]);
+
+    let descending = rorm::query(&db, Group.id)
+        .order_desc(Group.name)
+        .all()
+        .await
+        .unwrap();
+    assert_eq!(descending, [2, 1, 3]);
+}
+
+/// Its table name `group` is an SQL keyword
+#[derive(Model, Debug, Eq, PartialEq)]
+struct Group {
+    #[rorm(primary_key)]
+    id: i64,
+    #[rorm(max_length = 255)]
+    name: String,
 }
 
 const UNEXPECTED_NULL: &str = "Column Position(0) is `NULL`; try decoding as `Option`";

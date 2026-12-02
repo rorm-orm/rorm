@@ -143,6 +143,24 @@ fn sqlite_update() {
 }
 
 #[test]
+#[cfg(feature = "all-drivers")]
+fn sqlite_order_by() {
+    custom_panic_hook();
+
+    let sql = get_sql(DBImpl::SQLite, |db| {
+        rorm::query(db, Pixel.id)
+            .order_asc(Pixel.pos)
+            .order_asc(Pixel.id)
+            .order_desc(Pixel.color)
+            .all()
+    });
+    assert_eq!(
+        sql,
+        r#"SELECT "px"."id" FROM "px" ORDER BY "px".pos_x, "px".pos_y, "px".id, "px".color_r DESC, "px".color_g DESC, "px".color_b DESC;"#
+    );
+}
+
+#[test]
 fn delete_one_step_path() {
     assert_sql(
         |db| rorm::delete(db, Post).condition(Post.thread.name.equals("rust")),

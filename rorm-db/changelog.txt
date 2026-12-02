@@ -9,6 +9,8 @@ Since 0.13.1
     - Replaced `execute` method with many `fetch_...` methods
 - Fixed SQLite's UPDATE statement not quoting its table name
     Updates on tables whose name is an SQL keyword (e.g. `group`) failed with a syntax error.
+- Fixed SQLite's ORDER BY clause not quoting its table names
+    Ordered queries on tables whose name is an SQL keyword (e.g. `group`) failed with a syntax error.
 - Added joins to `database::delete` and `database::update`
     - Added `Joins` bundling the join tables with the target table's primary key
     - This is a breaking change: `delete` and `update` take an `Option<Joins>` before their condition
