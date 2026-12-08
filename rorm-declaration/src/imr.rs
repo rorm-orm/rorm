@@ -336,7 +336,12 @@ impl Model {
 
 #[cfg(test)]
 mod test_indexes {
-    use crate::imr::{Annotation, DbType, Field, Index, IndexValue, Model};
+    use crate::imr::Annotation;
+    use crate::imr::DbType;
+    use crate::imr::Field;
+    use crate::imr::Index;
+    use crate::imr::IndexValue;
+    use crate::imr::Model;
 
     /// Builds a model whose fields are named after and annotated with `indexes`
     fn model(indexes: Vec<(&str, Option<IndexValue>)>) -> Model {

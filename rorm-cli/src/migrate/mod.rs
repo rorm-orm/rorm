@@ -1,17 +1,22 @@
 use std::cmp::Ordering;
 use std::path::Path;
 
-use anyhow::{anyhow, Context};
+use anyhow::anyhow;
+use anyhow::Context;
 use rorm_db::executor::Executor;
 use rorm_db::sql::create_table::CreateTable;
-use rorm_db::transaction::{Transaction, TransactionError};
+use rorm_db::transaction::Transaction;
+use rorm_db::transaction::TransactionError;
 use rorm_db::Database;
 use rorm_declaration::config::DatabaseConfig;
-use rorm_declaration::imr::{Annotation, DbType};
-use tracing::{error, info};
+use rorm_declaration::imr::Annotation;
+use rorm_declaration::imr::DbType;
+use tracing::error;
+use tracing::info;
 
 use crate::migrate::apply::apply_migration;
-use crate::migrate::config::{create_db_config, deserialize_db_conf};
+use crate::migrate::config::create_db_config;
+use crate::migrate::config::deserialize_db_conf;
 pub use crate::utils::migrations::get_existing_migrations;
 
 pub mod apply;

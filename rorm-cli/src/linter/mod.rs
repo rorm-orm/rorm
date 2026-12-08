@@ -1,7 +1,8 @@
 use std::collections::HashMap;
 
 use anyhow::anyhow;
-use rorm_declaration::imr::{Annotation, InternalModelFormat};
+use rorm_declaration::imr::Annotation;
+use rorm_declaration::imr::InternalModelFormat;
 use rorm_declaration::lints::Annotations;
 
 use crate::utils::re::RE;
@@ -168,9 +169,12 @@ pub fn check_internal_models(internal_models: &InternalModelFormat) -> anyhow::R
 
 #[cfg(test)]
 mod test_check_internal_models {
-    use rorm_declaration::imr::{
-        Annotation, DbType, Field, IndexValue, InternalModelFormat, Model,
-    };
+    use rorm_declaration::imr::Annotation;
+    use rorm_declaration::imr::DbType;
+    use rorm_declaration::imr::Field;
+    use rorm_declaration::imr::IndexValue;
+    use rorm_declaration::imr::InternalModelFormat;
+    use rorm_declaration::imr::Model;
 
     use crate::linter::check_internal_models;
 

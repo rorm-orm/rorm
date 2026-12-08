@@ -1,8 +1,13 @@
+use std::env;
+use std::fmt;
+use std::fs;
 use std::path::Path;
-use std::{env, fmt, fs};
 
-use datatest_stable::{harness, Result, Utf8Path};
-use proc_macro2::{Ident, TokenStream};
+use datatest_stable::harness;
+use datatest_stable::Result;
+use datatest_stable::Utf8Path;
+use proc_macro2::Ident;
+use proc_macro2::TokenStream;
 use syn::__private::ToTokens;
 
 harness! {

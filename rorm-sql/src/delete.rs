@@ -1,8 +1,12 @@
 use std::fmt::Write;
 
-use crate::conditional::{BuildCondition, Condition};
-use crate::join_table::{JoinTableImpl, JoinedTarget, Joins};
-use crate::{DBImpl, Value};
+use crate::conditional::BuildCondition;
+use crate::conditional::Condition;
+use crate::join_table::JoinTableImpl;
+use crate::join_table::JoinedTarget;
+use crate::join_table::Joins;
+use crate::DBImpl;
+use crate::Value;
 
 /**
 Trait representing a delete builder.
@@ -198,10 +202,16 @@ mod test {
     use crate::conditional::Condition;
     use crate::delete::Delete;
     use crate::join_table::JoinTableData;
-    use crate::test_util::{
-        column, cross_join, equals, inner_and_left_joins, join_tables, left_join_editor,
-        left_join_editor_as, right_and_full_joins, value, values_in_join_conditions,
-    };
+    use crate::test_util::column;
+    use crate::test_util::cross_join;
+    use crate::test_util::equals;
+    use crate::test_util::inner_and_left_joins;
+    use crate::test_util::join_tables;
+    use crate::test_util::left_join_editor;
+    use crate::test_util::left_join_editor_as;
+    use crate::test_util::right_and_full_joins;
+    use crate::test_util::value;
+    use crate::test_util::values_in_join_conditions;
     use crate::value::Value;
     use crate::DBImpl;
 

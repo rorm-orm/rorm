@@ -1,6 +1,9 @@
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
+use serde::Serialize;
 
-use crate::imr::{DbType, Field, Index};
+use crate::imr::DbType;
+use crate::imr::Field;
+use crate::imr::Index;
 
 /**
 The presentation of a migration file

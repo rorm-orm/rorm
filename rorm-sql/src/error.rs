@@ -1,5 +1,7 @@
 /// Error type to simplify propagating different error types.
-use std::{error, fmt};
+use std::error;
+/// Error type to simplify propagating different error types.
+use std::fmt;
 
 /// Error type to simplify propagating different error types.
 #[derive(Debug)]

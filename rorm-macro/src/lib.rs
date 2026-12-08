@@ -51,7 +51,14 @@ pub fn test(_args: TokenStream, input: TokenStream) -> TokenStream {
 #[proc_macro]
 pub fn impl_tuple(args: TokenStream) -> TokenStream {
     // handwritten without dependencies just for fun
-    use proc_macro::{Delimiter, Group, Ident, Literal, Punct, Spacing, Span, TokenTree as TT};
+    use proc_macro::Delimiter;
+    use proc_macro::Group;
+    use proc_macro::Ident;
+    use proc_macro::Literal;
+    use proc_macro::Punct;
+    use proc_macro::Spacing;
+    use proc_macro::Span;
+    use proc_macro::TokenTree as TT;
 
     let args = Vec::from_iter(args);
     let [TT::Ident(macro_ident), TT::Punct(comma), TT::Literal(start), TT::Punct(fst_dot), TT::Punct(snd_dot), TT::Literal(end)] =

@@ -1,14 +1,20 @@
 use std::env::temp_dir;
 use std::fs;
-use std::future::{poll_fn, Future};
-use std::hash::{BuildHasher, Hasher, RandomState};
+use std::future::poll_fn;
+use std::future::Future;
+use std::hash::BuildHasher;
+use std::hash::Hasher;
+use std::hash::RandomState;
 use std::pin::pin;
 use std::task::Poll;
 use std::time::Duration;
 
-use example_forum_server::{run_main, Cli, Command};
+use example_forum_server::run_main;
+use example_forum_server::Cli;
+use example_forum_server::Command;
 use serde_json::json;
-use tokio::time::{sleep, timeout};
+use tokio::time::sleep;
+use tokio::time::timeout;
 
 #[tokio::test]
 async fn test_example_forum_server() {

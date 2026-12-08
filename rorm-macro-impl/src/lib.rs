@@ -1,5 +1,9 @@
 //! This crate tries to follow the base layout proposed by a [ferrous-systems.com](https://ferrous-systems.com/blog/testing-proc-macros/#the-pipeline) blog post.
 
+use proc_macro2::TokenStream;
+use quote::quote;
+use syn::ItemFn;
+
 use crate::analyze::field_type::analyze_field_type;
 use crate::analyze::model::analyze_model;
 use crate::generate::db_enum::generate_db_enum;
@@ -10,9 +14,6 @@ use crate::parse::db_enum::parse_db_enum;
 use crate::parse::field_type::parse_field_type;
 use crate::parse::model::parse_model;
 use crate::parse::patch::parse_patch;
-use proc_macro2::TokenStream;
-use quote::quote;
-use syn::ItemFn;
 
 mod analyze;
 mod generate;

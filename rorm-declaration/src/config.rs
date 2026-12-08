@@ -1,6 +1,7 @@
 //! This modules holds the definition of the configuration used by [rorm-cli]
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
+use serde::Serialize;
 
 /**
 The representation of all supported DB drivers

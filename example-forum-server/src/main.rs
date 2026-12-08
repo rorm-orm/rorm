@@ -1,8 +1,10 @@
 use clap::Parser;
-use example_forum_server::{run_main, Cli};
+use example_forum_server::run_main;
+use example_forum_server::Cli;
+use tracing_subscriber::fmt;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
-use tracing_subscriber::{fmt, EnvFilter};
+use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {

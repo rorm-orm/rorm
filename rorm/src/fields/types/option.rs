@@ -2,18 +2,35 @@ use rorm_db::row::RowError;
 use rorm_db::sql::value::NullType;
 use rorm_db::Row;
 
-use crate::conditions::{
-    Binary, BinaryOperator, Column, Condition, In, InOperator, Unary, UnaryOperator, Value,
-};
-use crate::fields::proxy::{FieldProxy, FieldProxyImpl};
+use crate::and;
+use crate::conditions::Binary;
+use crate::conditions::BinaryOperator;
+use crate::conditions::Column;
+use crate::conditions::Condition;
+use crate::conditions::In;
+use crate::conditions::InOperator;
+use crate::conditions::Unary;
+use crate::conditions::UnaryOperator;
+use crate::conditions::Value;
+use crate::const_fn;
+use crate::fields::proxy::FieldProxy;
+use crate::fields::proxy::FieldProxyImpl;
 use crate::fields::traits::into_value::IntoValue;
-use crate::fields::traits::simple::{SimpleFieldIn, SimpleFieldOrd};
-use crate::fields::traits::{Array, Columns, FieldEq, FieldIn, FieldLike, FieldOrd};
-use crate::fields::traits::{FieldColumns, FieldType};
-use crate::fields::utils::const_fn::{ConstFn, Contains};
+use crate::fields::traits::simple::SimpleFieldIn;
+use crate::fields::traits::simple::SimpleFieldOrd;
+use crate::fields::traits::Array;
+use crate::fields::traits::Columns;
+use crate::fields::traits::FieldColumns;
+use crate::fields::traits::FieldEq;
+use crate::fields::traits::FieldIn;
+use crate::fields::traits::FieldLike;
+use crate::fields::traits::FieldOrd;
+use crate::fields::traits::FieldType;
+use crate::fields::utils::const_fn::ConstFn;
+use crate::fields::utils::const_fn::Contains;
 use crate::internal::hmr::annotations::Annotations;
 use crate::internal::query_context::ConditionBuilder;
-use crate::{and, const_fn, or};
+use crate::or;
 
 impl<'rhs, T, Rhs: 'rhs, Any> FieldEq<'rhs, Option<Rhs>, private::OptionFieldEq<Any>> for Option<T>
 where

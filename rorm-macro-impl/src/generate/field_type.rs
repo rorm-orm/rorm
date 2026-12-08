@@ -1,7 +1,10 @@
-use proc_macro2::{Ident, TokenStream};
-use quote::{format_ident, quote};
+use proc_macro2::Ident;
+use proc_macro2::TokenStream;
+use quote::format_ident;
+use quote::quote;
 
-use crate::analyze::field_type::{AnalyzedFieldAnnotations, AnalyzedFieldType};
+use crate::analyze::field_type::AnalyzedFieldAnnotations;
+use crate::analyze::field_type::AnalyzedFieldType;
 use crate::generate::utils::get_source;
 use crate::generate::SliceExt;
 use crate::parse::annotations::OnAction;

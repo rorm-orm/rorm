@@ -2,7 +2,9 @@
 
 use std::future::Future;
 
-use crate::transaction::{Transaction, TransactionError, TransactionHook};
+use crate::transaction::Transaction;
+use crate::transaction::TransactionError;
+use crate::transaction::TransactionHook;
 
 /// Wrapper to implement [`TransactionHook`] for a closure
 pub struct ClosureHook<C, L> {

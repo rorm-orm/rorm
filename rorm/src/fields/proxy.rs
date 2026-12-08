@@ -8,18 +8,35 @@ use ipnetwork::IpNetwork;
 use rorm_db::sql::aggregation::SelectAggregator;
 
 #[cfg(feature = "postgres-only")]
-use crate::conditions::{Binary, BinaryOperator, Value};
-use crate::conditions::{Column, Unary, UnaryOperator};
-use crate::crud::selector::{AggregatedColumn, PathedSelector, Selector};
+use crate::conditions::Binary;
+#[cfg(feature = "postgres-only")]
+use crate::conditions::BinaryOperator;
+use crate::conditions::Column;
+use crate::conditions::Unary;
+use crate::conditions::UnaryOperator;
+#[cfg(feature = "postgres-only")]
+use crate::conditions::Value;
+use crate::crud::selector::AggregatedColumn;
+use crate::crud::selector::PathedSelector;
+use crate::crud::selector::Selector;
+use crate::fields::traits::FieldAvg;
+use crate::fields::traits::FieldColumns;
+use crate::fields::traits::FieldCount;
+use crate::fields::traits::FieldEq;
 #[cfg(feature = "postgres-only")]
 use crate::fields::traits::FieldILike;
-use crate::fields::traits::{
-    FieldAvg, FieldColumns, FieldCount, FieldEq, FieldIn, FieldLike, FieldMax, FieldMin, FieldOrd,
-    FieldRegexp, FieldSum,
-};
+use crate::fields::traits::FieldIn;
+use crate::fields::traits::FieldLike;
+use crate::fields::traits::FieldMax;
+use crate::fields::traits::FieldMin;
+use crate::fields::traits::FieldOrd;
+use crate::fields::traits::FieldRegexp;
+use crate::fields::traits::FieldSum;
 use crate::fields::utils::column_name::ColumnName;
-use crate::internal::field::{Field, SingleColumnField};
-use crate::internal::relation_path::{Path, PathField};
+use crate::internal::field::Field;
+use crate::internal::field::SingleColumnField;
+use crate::internal::relation_path::Path;
+use crate::internal::relation_path::PathField;
 use crate::sealed;
 
 /// This unit struct acts as a proxy exposing a model's field (the field's declaration not its value)

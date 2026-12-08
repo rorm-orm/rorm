@@ -1,5 +1,6 @@
 use quote::ToTokens;
-use syn::{VisRestricted, Visibility};
+use syn::VisRestricted;
+use syn::Visibility;
 
 pub mod field_type;
 pub mod model;

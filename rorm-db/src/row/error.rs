@@ -1,7 +1,8 @@
 use std::error::Error;
 use std::fmt;
 
-use crate::row::{OwnedRowIndex, RowIndex};
+use crate::row::OwnedRowIndex;
+use crate::row::RowIndex;
 
 /// Errors returned by [`Row::get`](super::Row::get)
 #[derive(Debug)]

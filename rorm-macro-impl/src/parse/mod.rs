@@ -1,4 +1,6 @@
-use syn::{Fields, FieldsNamed, Generics};
+use syn::Fields;
+use syn::FieldsNamed;
+use syn::Generics;
 
 pub mod annotations;
 pub mod db_enum;

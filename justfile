@@ -1,3 +1,6 @@
+fmt:
+    cargo +nightly fmt
+
 publish-rorm-declarations:
     cargo publish --package rorm-declaration
 

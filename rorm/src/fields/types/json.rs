@@ -1,17 +1,21 @@
 //! The [`Json<T>`] wrapper to store json data in the db
 
 use std::borrow::Cow;
-use std::ops::{Deref, DerefMut};
+use std::ops::Deref;
+use std::ops::DerefMut;
 
-use crate::conditions::Value;
-use crate::fields::traits::{Array, FieldColumns, FieldType};
-use crate::fields::utils::get_annotations::forward_annotations;
-use crate::fields::utils::get_names::single_column_name;
 use rorm_db::row::RowError;
 use rorm_db::sql::value::NullType;
 use rorm_db::Row;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
+
+use crate::conditions::Value;
+use crate::fields::traits::Array;
+use crate::fields::traits::FieldColumns;
+use crate::fields::traits::FieldType;
+use crate::fields::utils::get_annotations::forward_annotations;
+use crate::fields::utils::get_names::single_column_name;
 
 /// Stores data by serializing it to json.
 ///

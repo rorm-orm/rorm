@@ -1,6 +1,8 @@
 use darling::FromAttributes;
-use proc_macro2::{Ident, TokenStream};
-use syn::{ItemEnum, Variant};
+use proc_macro2::Ident;
+use proc_macro2::TokenStream;
+use syn::ItemEnum;
+use syn::Variant;
 
 use crate::parse::annotations::NoAnnotations;
 

@@ -44,17 +44,25 @@ use crate::conditions::Value;
 use crate::fields::proxy::FieldProxy;
 use crate::fields::proxy::FieldProxyImpl;
 use crate::internal::hmr::annotations::Annotations;
-use crate::internal::hmr::{self, AsImr, Source};
-use crate::internal::relation_path::{Path, PathField, PathFieldType};
+use crate::internal::hmr::AsImr;
+use crate::internal::hmr::Source;
+use crate::internal::hmr::{self};
+use crate::internal::relation_path::Path;
+use crate::internal::relation_path::PathField;
+use crate::internal::relation_path::PathFieldType;
 use crate::model::Model;
 
 pub mod cascading_foreign_model;
 pub mod foreign_model;
 pub mod multi_column;
 
-use crate::fields::traits::{Array, Columns, FieldColumns, FieldType};
+use crate::fields::traits::Array;
+use crate::fields::traits::Columns;
+use crate::fields::traits::FieldColumns;
+use crate::fields::traits::FieldType;
 use crate::fields::utils::column_name::ColumnName;
-use crate::fields::utils::const_fn::{ConstFn, Contains};
+use crate::fields::utils::const_fn::ConstFn;
+use crate::fields::utils::const_fn::Contains;
 use crate::internal::const_concat::ConstString;
 use crate::internal::ConstRef;
 
@@ -237,12 +245,14 @@ where
 mod contains {
     use std::marker::PhantomData;
 
-    use crate::fields::traits::{FieldColumns, FieldType};
+    use rorm_db::sql::value::NullType;
+
+    use crate::fields::traits::FieldColumns;
+    use crate::fields::traits::FieldType;
     use crate::fields::utils::column_name::ColumnName;
     use crate::fields::utils::const_fn::Contains;
     use crate::internal::field::Field;
     use crate::internal::hmr::annotations::Annotations;
-    use rorm_db::sql::value::NullType;
 
     pub struct ExplicitAnnotations<F: Field>(PhantomData<F>);
     impl<F: Field> Contains<Annotations> for ExplicitAnnotations<F> {

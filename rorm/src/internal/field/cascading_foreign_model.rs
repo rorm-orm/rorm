@@ -8,20 +8,27 @@ use rorm_db::Row;
 
 use crate::conditions::Value;
 use crate::const_fn;
-use crate::fields::traits::simple::{SimpleFieldEq, SimpleFieldIn, SimpleFieldLike};
+use crate::fields::traits::simple::SimpleFieldEq;
+use crate::fields::traits::simple::SimpleFieldIn;
+use crate::fields::traits::simple::SimpleFieldLike;
+use crate::fields::traits::Array;
+use crate::fields::traits::FieldColumns;
 #[cfg(feature = "postgres-only")]
 use crate::fields::traits::FieldILike;
-use crate::fields::traits::{Array, FieldColumns};
 use crate::fields::types::CascadingForeignModelByField;
 use crate::fields::utils::get_names::single_column_name;
 use crate::internal::field::foreign_model::ForeignModelTrait;
+use crate::internal::field::Field;
 #[cfg(feature = "postgres-only")]
 use crate::internal::field::FieldProxy;
 #[cfg(feature = "postgres-only")]
 use crate::internal::field::FieldProxyImpl;
-use crate::internal::field::{Field, FieldType, SingleColumnField};
+use crate::internal::field::FieldType;
+use crate::internal::field::SingleColumnField;
 use crate::internal::hmr;
-use crate::internal::hmr::annotations::{Annotations, OnDelete, OnUpdate};
+use crate::internal::hmr::annotations::Annotations;
+use crate::internal::hmr::annotations::OnDelete;
+use crate::internal::hmr::annotations::OnUpdate;
 use crate::model::Model;
 use crate::sealed;
 

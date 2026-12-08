@@ -1,11 +1,20 @@
 use proc_macro2::Ident;
 use quote::format_ident;
 use syn::visit_mut::VisitMut;
-use syn::{Generics, LitInt, LitStr, Type, Visibility};
+use syn::Generics;
+use syn::LitInt;
+use syn::LitStr;
+use syn::Type;
+use syn::Visibility;
 
 use crate::analyze::vis_to_display;
-use crate::parse::annotations::{Default, Index, OnAction};
-use crate::parse::model::{ModelAnnotations, ModelFieldAnnotations, ParsedField, ParsedModel};
+use crate::parse::annotations::Default;
+use crate::parse::annotations::Index;
+use crate::parse::annotations::OnAction;
+use crate::parse::model::ModelAnnotations;
+use crate::parse::model::ModelFieldAnnotations;
+use crate::parse::model::ParsedField;
+use crate::parse::model::ParsedModel;
 use crate::utils::to_db_name;
 
 pub fn analyze_model(parsed: ParsedModel) -> darling::Result<AnalyzedModel> {

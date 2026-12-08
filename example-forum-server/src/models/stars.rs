@@ -1,14 +1,21 @@
-use crate::models::post::Post;
-use crate::models::user::User;
 use rorm::conditions::Value;
 use rorm::db::row::RowError;
 use rorm::db::sql::value::NullType;
-use rorm::fields::traits::{Array, FieldColumns, FieldType};
+use rorm::fields::traits::Array;
+use rorm::fields::traits::FieldColumns;
+use rorm::fields::traits::FieldType;
 use rorm::fields::utils::get_annotations::forward_annotations;
 use rorm::fields::utils::get_names::single_column_name;
 use rorm::prelude::ForeignModel;
-use rorm::{Model, Patch, Row};
-use serde::{Deserialize, Deserializer, Serialize};
+use rorm::Model;
+use rorm::Patch;
+use rorm::Row;
+use serde::Deserialize;
+use serde::Deserializer;
+use serde::Serialize;
+
+use crate::models::post::Post;
+use crate::models::user::User;
 
 #[derive(Model)]
 pub struct Stars {
@@ -59,7 +66,8 @@ impl<'de> Deserialize<'de> for StarsAmount {
     where
         D: Deserializer<'de>,
     {
-        use serde::de::{Error, Unexpected};
+        use serde::de::Error;
+        use serde::de::Unexpected;
         i16::deserialize(deserializer).and_then(|value| {
             Self::new(value).ok_or(Error::invalid_value(
                 Unexpected::Signed(value as i64),

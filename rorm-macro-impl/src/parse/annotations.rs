@@ -1,7 +1,11 @@
 use darling::ast::NestedMeta;
-use darling::{Error, FromAttributes, FromMeta};
+use darling::Error;
+use darling::FromAttributes;
+use darling::FromMeta;
 use proc_macro2::Ident;
-use syn::{Lit, LitInt, LitStr};
+use syn::Lit;
+use syn::LitInt;
+use syn::LitStr;
 
 #[derive(FromAttributes, Debug)]
 #[darling(attributes(rorm))]

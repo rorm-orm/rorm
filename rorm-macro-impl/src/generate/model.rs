@@ -1,13 +1,22 @@
-use proc_macro2::{Ident, Span, TokenStream};
-use quote::{format_ident, quote, quote_spanned};
-use syn::{GenericParam, LitStr};
+use proc_macro2::Ident;
+use proc_macro2::Span;
+use proc_macro2::TokenStream;
+use quote::format_ident;
+use quote::quote;
+use quote::quote_spanned;
+use syn::GenericParam;
+use syn::LitStr;
 
-use crate::analyze::model::{AnalyzedField, AnalyzedModel, AnalyzedModelFieldAnnotations};
+use crate::analyze::model::AnalyzedField;
+use crate::analyze::model::AnalyzedModel;
+use crate::analyze::model::AnalyzedModelFieldAnnotations;
 use crate::generate::patch::partially_generate_patch;
 use crate::generate::utils::get_source;
 use crate::generate::utils::phantom_data;
 use crate::generate::SliceExt;
-use crate::parse::annotations::{Index, NamedIndex, OnAction};
+use crate::parse::annotations::Index;
+use crate::parse::annotations::NamedIndex;
+use crate::parse::annotations::OnAction;
 use crate::MacroConfig;
 
 pub fn generate_model(model: &AnalyzedModel, config: &MacroConfig) -> TokenStream {

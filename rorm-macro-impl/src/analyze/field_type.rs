@@ -1,12 +1,16 @@
 use proc_macro2::Ident;
 use quote::format_ident;
 use syn::visit_mut::VisitMut;
-use syn::{LitInt, LitStr, Type, Visibility};
+use syn::LitInt;
+use syn::LitStr;
+use syn::Type;
+use syn::Visibility;
 
 use crate::parse::annotations::OnAction;
-use crate::parse::field_type::{
-    FieldTypeAnnotations, FieldTypeFieldAnnotations, ParsedField, ParsedFieldType,
-};
+use crate::parse::field_type::FieldTypeAnnotations;
+use crate::parse::field_type::FieldTypeFieldAnnotations;
+use crate::parse::field_type::ParsedField;
+use crate::parse::field_type::ParsedFieldType;
 use crate::utils::to_db_name;
 
 pub fn analyze_field_type(parsed: ParsedFieldType) -> darling::Result<AnalyzedFieldType> {

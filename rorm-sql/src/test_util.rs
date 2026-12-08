@@ -2,8 +2,12 @@
 
 use std::borrow::Cow;
 
-use crate::conditional::{BinaryExpression, BinaryOperator, Condition};
-use crate::join_table::{JoinTableData, JoinTableImpl, JoinType};
+use crate::conditional::BinaryExpression;
+use crate::conditional::BinaryOperator;
+use crate::conditional::Condition;
+use crate::join_table::JoinTableData;
+use crate::join_table::JoinTableImpl;
+use crate::join_table::JoinType;
 use crate::value::Value;
 use crate::DBImpl;
 

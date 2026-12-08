@@ -7,7 +7,8 @@ use rorm_db::row::DecodeOwned;
 
 #[cfg(doc)]
 use crate::fields::proxy::FieldProxy;
-use crate::fields::traits::{Array, FieldType};
+use crate::fields::traits::Array;
+use crate::fields::traits::FieldType;
 
 /// Marker for [`FieldProxy::count`]
 ///

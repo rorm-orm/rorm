@@ -1,6 +1,7 @@
 //! Some common lints whose code can be shared between rorm-macro and rorm-cli.
 
-use crate::imr::{Annotation, DbType};
+use crate::imr::Annotation;
+use crate::imr::DbType;
 
 /// Simple struct storing whether a specific annotation is set on a given field or not.
 #[derive(Copy, Clone, Default, Debug)]
@@ -125,7 +126,9 @@ impl From<&[Annotation]> for Annotations {
 
 #[cfg(test)]
 mod test_index_on_primary_key {
-    use crate::imr::{Annotation, DbType, IndexValue};
+    use crate::imr::Annotation;
+    use crate::imr::DbType;
+    use crate::imr::IndexValue;
     use crate::lints::Annotations;
 
     fn check(annotations: &[Annotation]) -> Result<(), &'static str> {

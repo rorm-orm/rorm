@@ -1,10 +1,15 @@
-use std::fs::{read_dir, read_to_string, DirEntry, File};
+use std::fs::read_dir;
+use std::fs::read_to_string;
+use std::fs::DirEntry;
+use std::fs::File;
 use std::io::Write;
 use std::path::Path;
 
-use anyhow::{anyhow, Context};
+use anyhow::anyhow;
+use anyhow::Context;
 use rorm_declaration::imr::InternalModelFormat;
-use rorm_declaration::migration::{Migration, MigrationFile};
+use rorm_declaration::migration::Migration;
+use rorm_declaration::migration::MigrationFile;
 
 use crate::utils::imr_as_state::InternalModelFormatExt;
 use crate::utils::re::RE;
@@ -186,7 +191,8 @@ mod test {
     use rorm_declaration::migration::Migration;
     use temp_dir::TempDir;
 
-    use crate::utils::migrations::{convert_migration_to_file, get_existing_migrations};
+    use crate::utils::migrations::convert_migration_to_file;
+    use crate::utils::migrations::get_existing_migrations;
 
     #[test]
     fn test_get_existing_migrations_non_initial() {

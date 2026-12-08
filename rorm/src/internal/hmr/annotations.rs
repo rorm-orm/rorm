@@ -1,7 +1,8 @@
 //! A type level version of [`imr::Annotation`]
 //! to be used in generic type bound checks and a struct to store them
 
-use rorm_declaration::{imr, lints};
+use rorm_declaration::imr;
+use rorm_declaration::lints;
 
 use super::AsImr;
 use crate::fields::utils::column_name::ColumnName;

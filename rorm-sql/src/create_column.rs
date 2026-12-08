@@ -12,7 +12,9 @@ use crate::db_specific::postgres;
 #[cfg(feature = "sqlite")]
 use crate::db_specific::sqlite;
 use crate::error::Error;
-use crate::{Annotation, DbType, Value};
+use crate::Annotation;
+use crate::DbType;
+use crate::Value;
 
 /**
 Trait representing the create table builder.

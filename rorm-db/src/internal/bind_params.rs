@@ -1,7 +1,10 @@
-use rorm_sql::value::{NullType, Value};
+use rorm_sql::value::NullType;
+use rorm_sql::value::Value;
 use sqlx::types::Json;
 
-use super::any::{AnyEncode, AnyQuery, AnyType};
+use super::any::AnyEncode;
+use super::any::AnyQuery;
+use super::any::AnyType;
 
 /// This helper method is used to bind condition [`Value`]s to the query.
 pub fn bind_param<'exe, 'val>(query: &mut AnyQuery<'exe>, param: Value<'val>) {

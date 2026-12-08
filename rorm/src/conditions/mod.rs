@@ -13,10 +13,13 @@ use rorm_db::sql::value;
 pub mod collections;
 mod r#in;
 
-pub use collections::{DynamicCollection, StaticCollection};
-pub use r#in::{In, InOperator};
+pub use collections::DynamicCollection;
+pub use collections::StaticCollection;
+pub use r#in::In;
+pub use r#in::InOperator;
 
-use crate::fields::proxy::{FieldProxy, FieldProxyImpl};
+use crate::fields::proxy::FieldProxy;
+use crate::fields::proxy::FieldProxyImpl;
 use crate::internal::field::Field;
 use crate::internal::query_context::flat_conditions::FlatCondition;
 use crate::internal::query_context::ConditionBuilder;

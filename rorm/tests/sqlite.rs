@@ -1,7 +1,8 @@
 #![cfg(feature = "all-drivers")]
 
 use rorm::fields::traits::FieldType;
-use rorm::testing::{e, sqlite_in_memory};
+use rorm::testing::e;
+use rorm::testing::sqlite_in_memory;
 use rorm::Model;
 use rorm_db::Executor;
 

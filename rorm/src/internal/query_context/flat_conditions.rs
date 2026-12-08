@@ -9,7 +9,9 @@
 //! after the use constructed his condition tree.
 
 use crate::conditions::collections::CollectionOperator;
-use crate::conditions::{BinaryOperator, TernaryOperator, UnaryOperator};
+use crate::conditions::BinaryOperator;
+use crate::conditions::TernaryOperator;
+use crate::conditions::UnaryOperator;
 use crate::fields::utils::column_name::ColumnName;
 use crate::internal::query_context::QueryContext;
 use crate::internal::relation_path::PathId;

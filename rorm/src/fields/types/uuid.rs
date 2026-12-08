@@ -2,7 +2,8 @@ use uuid::Uuid;
 
 use crate::conditions::Value;
 use crate::fields::traits::into_value::IntoValue;
-use crate::fields::traits::simple::{SimpleFieldEq, SimpleFieldIn};
+use crate::fields::traits::simple::SimpleFieldEq;
+use crate::fields::traits::simple::SimpleFieldIn;
 use crate::impl_FieldType;
 
 impl_FieldType!(Uuid, Uuid);

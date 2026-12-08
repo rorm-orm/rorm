@@ -7,7 +7,8 @@ use rorm_declaration::config::DatabaseDriver;
 use rorm_sql::conditional;
 use rorm_sql::delete::Delete;
 use rorm_sql::insert::Insert;
-use rorm_sql::join_table::{JoinTableData, JoinTableImpl};
+use rorm_sql::join_table::JoinTableData;
+use rorm_sql::join_table::JoinTableImpl;
 use rorm_sql::ordering::OrderByEntry;
 #[cfg(feature = "postgres-only")]
 use rorm_sql::select::LockingClause;
@@ -18,7 +19,8 @@ use rorm_sql::DBImpl;
 use tracing::warn;
 
 use crate::error::Error;
-use crate::executor::{Executor, FetchGeneric};
+use crate::executor::Executor;
+use crate::executor::FetchGeneric;
 use crate::internal::any::AnyPool;
 pub use crate::query_type::QueryType;
 use crate::row::Row;

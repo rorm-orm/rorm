@@ -1,6 +1,8 @@
-use std::future::{ready, Future};
+use std::future::ready;
+use std::future::Future;
 
-use crate::transaction::{Transaction, TransactionError};
+use crate::transaction::Transaction;
+use crate::transaction::TransactionError;
 
 /// An object attached to a [`Transaction`]
 /// which receives callback during the `Transaction`'s lifecycle.

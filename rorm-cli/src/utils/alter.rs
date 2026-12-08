@@ -27,7 +27,9 @@
 //! migration needs no knowledge of the column's current definition. Deciding
 //! what the delta is happens here, where both sides are known.
 
-use rorm_declaration::imr::{Annotation, DbType, Field};
+use rorm_declaration::imr::Annotation;
+use rorm_declaration::imr::DbType;
+use rorm_declaration::imr::Field;
 use rorm_declaration::migration::Operation;
 
 use crate::utils::indexes;
@@ -165,7 +167,12 @@ fn max_length(field: &Field) -> Option<i32> {
 
 #[cfg(test)]
 mod test {
-    use rorm_declaration::imr::{Annotation, DbType, DefaultValue, Field, ForeignKey, IndexValue};
+    use rorm_declaration::imr::Annotation;
+    use rorm_declaration::imr::DbType;
+    use rorm_declaration::imr::DefaultValue;
+    use rorm_declaration::imr::Field;
+    use rorm_declaration::imr::ForeignKey;
+    use rorm_declaration::imr::IndexValue;
     use rorm_declaration::migration::Operation;
 
     use crate::utils::alter::operations;

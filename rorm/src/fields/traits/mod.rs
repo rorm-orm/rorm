@@ -7,12 +7,13 @@ use rorm_db::Row;
 pub use self::aggregate::*;
 pub use self::cmp::*;
 use crate::conditions::Value;
+use crate::const_fn;
 use crate::fields::utils::column_name::ColumnName;
 use crate::fields::utils::const_fn::ConstFn;
 use crate::internal::const_concat::ConstString;
 use crate::internal::hmr::annotations::Annotations;
 use crate::internal::hmr::db_type;
-use crate::{const_fn, sealed};
+use crate::sealed;
 
 pub mod aggregate;
 pub mod cmp;

@@ -1,8 +1,11 @@
 use rorm_declaration::imr::DbType;
 
+use crate::create_column::CreateColumn;
+use crate::create_column::CreateColumnImpl;
 #[cfg(feature = "postgres")]
-use crate::create_column::{self, PostgresType};
-use crate::create_column::{CreateColumn, CreateColumnImpl};
+use crate::create_column::PostgresType;
+#[cfg(feature = "postgres")]
+use crate::create_column::{self};
 #[cfg(feature = "postgres")]
 use crate::db_specific::postgres;
 use crate::error::Error;
@@ -276,9 +279,12 @@ fn finish<'post_build>(
 
 #[cfg(test)]
 mod test {
-    use rorm_declaration::imr::{Annotation, DbType};
+    use rorm_declaration::imr::Annotation;
+    use rorm_declaration::imr::DbType;
 
-    use crate::alter_table::{AlterColumnOperation, AlterTable, AlterTableOperation};
+    use crate::alter_table::AlterColumnOperation;
+    use crate::alter_table::AlterTable;
+    use crate::alter_table::AlterTableOperation;
     use crate::error::Error;
     use crate::DBImpl;
 

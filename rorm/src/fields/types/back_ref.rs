@@ -5,24 +5,36 @@ use std::fmt;
 use std::future::poll_fn;
 use std::pin::pin;
 
-use crate::conditions::collections::CollectionOperator::Or;
-use crate::conditions::{Binary, BinaryOperator, Column, Condition, DynamicCollection, Value};
-use crate::crud::query::query;
-use crate::fields::proxy;
-use crate::fields::proxy::FieldProxy;
-use crate::fields::traits::{Array, FieldColumns, FieldType};
-use crate::fields::utils::get_annotations::forward_annotations;
-use crate::fields::utils::get_names::no_columns_names;
-use crate::internal::field::foreign_model::{ForeignModelField, ForeignModelTrait};
-use crate::internal::field::{foreign_model, Field, SingleColumnField};
-use crate::model::GetField;
-#[allow(unused_imports)] // clion needs this import to access Patch::field on a Model
-use crate::Patch;
 use futures_core::Stream;
 use rorm_db::executor::Executor;
 use rorm_db::row::RowError;
 use rorm_db::sql::value::NullType;
-use rorm_db::{Error, Row};
+use rorm_db::Error;
+use rorm_db::Row;
+
+use crate::conditions::collections::CollectionOperator::Or;
+use crate::conditions::Binary;
+use crate::conditions::BinaryOperator;
+use crate::conditions::Column;
+use crate::conditions::Condition;
+use crate::conditions::DynamicCollection;
+use crate::conditions::Value;
+use crate::crud::query::query;
+use crate::fields::proxy;
+use crate::fields::proxy::FieldProxy;
+use crate::fields::traits::Array;
+use crate::fields::traits::FieldColumns;
+use crate::fields::traits::FieldType;
+use crate::fields::utils::get_annotations::forward_annotations;
+use crate::fields::utils::get_names::no_columns_names;
+use crate::internal::field::foreign_model;
+use crate::internal::field::foreign_model::ForeignModelField;
+use crate::internal::field::foreign_model::ForeignModelTrait;
+use crate::internal::field::Field;
+use crate::internal::field::SingleColumnField;
+use crate::model::GetField;
+#[allow(unused_imports)] // clion needs this import to access Patch::field on a Model
+use crate::Patch;
 
 /// A back reference is the other direction to a [foreign model](crate::prelude::ForeignModelByField)
 #[derive(Clone)]

@@ -1,6 +1,7 @@
 //! Error type to simplify propagating different error types.
 
-use std::{error, fmt};
+use std::error;
+use std::fmt;
 
 use sqlx::Error as SqlxError;
 

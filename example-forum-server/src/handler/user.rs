@@ -1,12 +1,19 @@
-use axum::extract::{Path, State};
+use axum::extract::Path;
+use axum::extract::State;
 use axum::Json;
+use rorm::and;
 use rorm::fields::types::MaxStr;
-use rorm::{and, Database};
-use serde::{Deserialize, Serialize};
+use rorm::Database;
+use serde::Deserialize;
+use serde::Serialize;
 use tower_sessions::Session;
 
-use crate::handler::{ApiError, ApiResult, SessionUser};
-use crate::models::user::{NewUser, User, UserRole};
+use crate::handler::ApiError;
+use crate::handler::ApiResult;
+use crate::handler::SessionUser;
+use crate::models::user::NewUser;
+use crate::models::user::User;
+use crate::models::user::UserRole;
 
 #[derive(Serialize, Deserialize)]
 pub struct RegisterRequest {

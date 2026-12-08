@@ -5,11 +5,15 @@ use std::fmt;
 use crate::fields::traits::FieldType;
 use crate::fields::types::CascadingForeignModelByField;
 use crate::internal::djb2;
-use crate::internal::field::foreign_model::{ForeignModelField, ForeignModelTrait};
-use crate::internal::field::{Field, SingleColumnField};
+use crate::internal::field::foreign_model::ForeignModelField;
+use crate::internal::field::foreign_model::ForeignModelTrait;
+use crate::internal::field::Field;
+use crate::internal::field::SingleColumnField;
 use crate::internal::query_context::QueryContext;
-use crate::prelude::{BackRef, ForeignModelByField};
-use crate::{sealed, Model};
+use crate::prelude::BackRef;
+use crate::prelude::ForeignModelByField;
+use crate::sealed;
+use crate::Model;
 
 /// Trait to store a relation path in generics
 ///

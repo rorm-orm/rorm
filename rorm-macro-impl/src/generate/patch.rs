@@ -1,9 +1,15 @@
+use proc_macro2::Ident;
+use proc_macro2::TokenStream;
+use quote::format_ident;
+use quote::quote;
+use quote::ToTokens;
+use syn::Generics;
+use syn::Type;
+use syn::Visibility;
+
 use crate::generate::SliceExt;
 use crate::parse::patch::ParsedPatch;
 use crate::MacroConfig;
-use proc_macro2::{Ident, TokenStream};
-use quote::{format_ident, quote, ToTokens};
-use syn::{Generics, Type, Visibility};
 
 pub fn generate_patch(patch: &ParsedPatch, config: &MacroConfig) -> TokenStream {
     let MacroConfig {

@@ -1,4 +1,7 @@
-use std::ffi::{c_char, c_void, CStr, CString};
+use std::ffi::c_char;
+use std::ffi::c_void;
+use std::ffi::CStr;
+use std::ffi::CString;
 
 /**
 This function formats a string into a SQLite quoted string.

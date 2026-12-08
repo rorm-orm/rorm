@@ -1,7 +1,10 @@
 use std::borrow::Cow;
-use std::fmt::{Display, Formatter, Write};
+use std::fmt::Display;
+use std::fmt::Formatter;
+use std::fmt::Write;
 
-use crate::conditional::{BuildCondition, Condition};
+use crate::conditional::BuildCondition;
+use crate::conditional::Condition;
 use crate::value::Value;
 use crate::DBImpl;
 

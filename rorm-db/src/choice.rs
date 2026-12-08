@@ -7,7 +7,8 @@ pub struct Choice(pub String);
 const _: () = {
     use sqlx::database::Database;
     use sqlx::error::BoxDynError;
-    use sqlx::{Decode, Type};
+    use sqlx::Decode;
+    use sqlx::Type;
 
     #[cfg(feature = "postgres")]
     const _: () = {

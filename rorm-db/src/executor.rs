@@ -1,17 +1,24 @@
 //! This module defines a wrapper for sqlx's Executor
 
-use futures_core::Stream;
-use rorm_sql::value::Value;
-use rorm_sql::DBImpl;
 use std::future::Future;
 use std::mem;
 use std::pin::Pin;
-use std::task::{Context, Poll};
+use std::task::Context;
+use std::task::Poll;
+
+use futures_core::Stream;
+use rorm_sql::value::Value;
+use rorm_sql::DBImpl;
 
 use crate::futures_util::BoxFuture;
-use crate::internal::any::{AnyFetchMany, AnyFetchOptional};
-use crate::transaction::{MaybeOwnedTransaction, Transaction};
-use crate::{internal, Database, Error, Row};
+use crate::internal;
+use crate::internal::any::AnyFetchMany;
+use crate::internal::any::AnyFetchOptional;
+use crate::transaction::MaybeOwnedTransaction;
+use crate::transaction::Transaction;
+use crate::Database;
+use crate::Error;
+use crate::Row;
 
 /// Some kind of database connection which can execute queries
 ///

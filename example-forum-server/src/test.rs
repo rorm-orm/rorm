@@ -1,8 +1,12 @@
 use rorm::fields::types::MaxStr;
 use tracing::info;
 
-use crate::handler::thread::{CreateThreadRequest, ListResponse, MakePostRequest};
-use crate::handler::user::{LoginRequest, ProfileResponse, RegisterRequest};
+use crate::handler::thread::CreateThreadRequest;
+use crate::handler::thread::ListResponse;
+use crate::handler::thread::MakePostRequest;
+use crate::handler::user::LoginRequest;
+use crate::handler::user::ProfileResponse;
+use crate::handler::user::RegisterRequest;
 
 const ORIGIN: &str = "http://localhost:8000";
 const USERNAME: &str = "alice";

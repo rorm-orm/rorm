@@ -1,8 +1,12 @@
 use std::any::type_name;
 
-use sqlx::{ColumnIndex, Type, TypeInfo, ValueRef};
+use sqlx::ColumnIndex;
+use sqlx::Type;
+use sqlx::TypeInfo;
+use sqlx::ValueRef;
 
-use crate::row::{RowError, RowIndex};
+use crate::row::RowError;
+use crate::row::RowIndex;
 
 #[cfg(feature = "postgres")]
 pub(crate) fn postgres<'r, 'i, T>(

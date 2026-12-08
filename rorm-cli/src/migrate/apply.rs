@@ -1,7 +1,9 @@
 //! Contains two functions to apply a single migration or a single operation
 
 use rorm_db::executor::Executor;
-use rorm_db::sql::alter_table::{AlterColumnOperation, AlterTable, AlterTableOperation};
+use rorm_db::sql::alter_table::AlterColumnOperation;
+use rorm_db::sql::alter_table::AlterTable;
+use rorm_db::sql::alter_table::AlterTableOperation;
 use rorm_db::sql::create_index::CreateIndex;
 use rorm_db::sql::create_table::CreateTable;
 use rorm_db::sql::drop_index::DropIndex;
@@ -9,8 +11,10 @@ use rorm_db::sql::drop_table::DropTable;
 use rorm_db::sql::insert::Insert;
 use rorm_db::sql::value::Value;
 use rorm_db::sql::DBImpl;
-use rorm_db::transaction::{Transaction, TransactionError};
-use rorm_declaration::migration::{Migration, Operation};
+use rorm_db::transaction::Transaction;
+use rorm_db::transaction::TransactionError;
+use rorm_declaration::migration::Migration;
+use rorm_declaration::migration::Operation;
 use thiserror::Error;
 
 /// Applies a single `Migration`, updating the "last migration table".

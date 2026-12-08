@@ -1,21 +1,31 @@
 #![allow(clippy::incompatible_msrv)]
 
+use std::future::Future;
+use std::panic;
+use std::panic::catch_unwind;
+use std::panic::resume_unwind;
+use std::panic::AssertUnwindSafe;
+use std::pin::pin;
+use std::sync::Once;
+use std::task::Context;
+use std::task::Waker;
+
 use futures_core::future::BoxFuture;
 use rorm::fields::types::ForeignModel;
-use rorm_db::executor::{DynamicExecutor, FetchGeneric};
+use rorm_db::executor::DynamicExecutor;
+use rorm_db::executor::FetchGeneric;
 use rorm_db::sql::value::Value;
 use rorm_db::sql::DBImpl;
 use rorm_db::transaction::MaybeOwnedTransaction;
-use rorm_db::{Error, Executor};
-use rorm_macro::{FieldType, Model};
-use std::future::Future;
-use std::panic;
-use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
-use std::pin::pin;
-use std::sync::Once;
-use std::task::{Context, Waker};
+use rorm_db::Error;
+use rorm_db::Executor;
+use rorm_macro::FieldType;
+use rorm_macro::Model;
 
-use crate::common::forum::{Comment, Post, Thread, User};
+use crate::common::forum::Comment;
+use crate::common::forum::Post;
+use crate::common::forum::Thread;
+use crate::common::forum::User;
 
 mod common;
 

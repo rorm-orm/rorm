@@ -1,22 +1,32 @@
 use std::collections::hash_map::DefaultHasher;
-use std::collections::{HashMap, HashSet};
-use std::fs::{create_dir_all, read_to_string};
-use std::hash::{Hash, Hasher};
+use std::collections::HashMap;
+use std::collections::HashSet;
+use std::fs::create_dir_all;
+use std::fs::read_to_string;
+use std::hash::Hash;
+use std::hash::Hasher;
 use std::iter::zip;
 use std::path::Path;
 
-use anyhow::{anyhow, Context};
-use rorm_declaration::imr::{Annotation, Field, Index, InternalModelFormat, Model};
-use rorm_declaration::migration::{Migration, Operation};
+use anyhow::anyhow;
+use anyhow::Context;
+use rorm_declaration::imr::Annotation;
+use rorm_declaration::imr::Field;
+use rorm_declaration::imr::Index;
+use rorm_declaration::imr::InternalModelFormat;
+use rorm_declaration::imr::Model;
+use rorm_declaration::migration::Migration;
+use rorm_declaration::migration::Operation;
 use tracing::info;
 
 use crate::linter;
-use crate::utils::migrations::{
-    convert_migration_to_file, convert_migrations_to_internal_models, get_existing_migrations,
-};
+use crate::utils::alter;
+use crate::utils::indexes;
+use crate::utils::migrations::convert_migration_to_file;
+use crate::utils::migrations::convert_migrations_to_internal_models;
+use crate::utils::migrations::get_existing_migrations;
 use crate::utils::question;
 use crate::utils::re::RE;
-use crate::utils::{alter, indexes};
 
 /// Options struct for [run_make_migrations]
 #[derive(Debug)]

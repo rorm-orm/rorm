@@ -1,11 +1,13 @@
 use std::fmt::Debug;
-use std::fs::{read_to_string, File};
+use std::fs::read_to_string;
+use std::fs::File;
 use std::io::Write;
 use std::path::Path;
 
 use anyhow::Context;
 use rorm_declaration::config::DatabaseConfig;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
+use serde::Serialize;
 
 /// Outer wrapper for the database configuration file.
 #[derive(Serialize, Deserialize, Debug, Clone)]
@@ -65,7 +67,8 @@ pub fn deserialize_db_conf(path: &Path) -> anyhow::Result<DatabaseConfig> {
 
 #[cfg(test)]
 mod test {
-    use crate::migrate::config::{DatabaseConfigFile, EXAMPLE_DATABASE_CONFIG};
+    use crate::migrate::config::DatabaseConfigFile;
+    use crate::migrate::config::EXAMPLE_DATABASE_CONFIG;
 
     #[test]
     fn test_example_database_config() {

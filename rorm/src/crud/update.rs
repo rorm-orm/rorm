@@ -6,17 +6,22 @@ use rorm_db::database;
 use rorm_db::error::Error;
 use rorm_db::executor::Executor;
 
-use crate::conditions::{Condition, DynamicCollection, Value};
+use crate::conditions::Condition;
+use crate::conditions::DynamicCollection;
+use crate::conditions::Value;
 use crate::crud::condition_joins;
 use crate::crud::selector::Selector;
-use crate::fields::proxy::{FieldProxy, FieldProxyImpl};
+use crate::fields::proxy::FieldProxy;
+use crate::fields::proxy::FieldProxyImpl;
 use crate::fields::traits::FieldType;
 use crate::fields::utils::column_name::ColumnName;
 use crate::internal::field::Field;
-use crate::internal::patch::{IntoPatchCow, PatchCow};
+use crate::internal::patch::IntoPatchCow;
+use crate::internal::patch::PatchCow;
 use crate::internal::query_context::QueryContext;
 use crate::model::Identifiable;
-use crate::{Model, Patch};
+use crate::Model;
+use crate::Patch;
 
 /// Create a UPDATE query.
 ///

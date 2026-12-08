@@ -1,10 +1,18 @@
 use darling::FromAttributes;
-use proc_macro2::{Ident, TokenStream};
+use proc_macro2::Ident;
+use proc_macro2::TokenStream;
 use quote::format_ident;
-use syn::{parse2, Field, ItemStruct, Path, PathSegment, Type, Visibility};
+use syn::parse2;
+use syn::Field;
+use syn::ItemStruct;
+use syn::Path;
+use syn::PathSegment;
+use syn::Type;
+use syn::Visibility;
 
 use crate::parse::annotations::NoAnnotations;
-use crate::parse::{check_non_generic, get_fields_named};
+use crate::parse::check_non_generic;
+use crate::parse::get_fields_named;
 
 pub fn parse_patch(tokens: TokenStream) -> darling::Result<ParsedPatch> {
     let ItemStruct {

@@ -1,11 +1,20 @@
 //! Various helper for implementing the `FieldType` traits
 
-use crate::conditions::{Binary, BinaryOperator, Column, In, InOperator, Value};
+use crate::conditions::Binary;
+use crate::conditions::BinaryOperator;
+use crate::conditions::Column;
+use crate::conditions::In;
+use crate::conditions::InOperator;
+use crate::conditions::Value;
 use crate::fields::proxy;
 use crate::fields::traits::into_value::IntoValue;
+use crate::fields::traits::FieldEq;
 #[cfg(feature = "postgres-only")]
 use crate::fields::traits::FieldILike;
-use crate::fields::traits::{FieldEq, FieldIn, FieldLike, FieldOrd, FieldType};
+use crate::fields::traits::FieldIn;
+use crate::fields::traits::FieldLike;
+use crate::fields::traits::FieldOrd;
+use crate::fields::traits::FieldType;
 
 /// A simpler alternative to [`FieldEq`]
 ///

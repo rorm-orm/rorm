@@ -1,19 +1,25 @@
-use rorm_db::row::RowError;
-use rorm_db::sql::value::NullType;
-use rorm_db::Row;
 use std::borrow::Cow;
 use std::marker::PhantomData;
 
+use rorm_db::row::RowError;
+use rorm_db::sql::value::NullType;
+use rorm_db::Row;
+
 use crate::conditions::Value;
+use crate::fields::traits::simple::SimpleFieldEq;
 #[cfg(feature = "postgres-only")]
 use crate::fields::traits::simple::SimpleFieldILike;
-use crate::fields::traits::simple::{
-    SimpleFieldEq, SimpleFieldIn, SimpleFieldLike, SimpleFieldOrd,
-};
-use crate::fields::traits::{Array, FieldColumns, FieldType};
+use crate::fields::traits::simple::SimpleFieldIn;
+use crate::fields::traits::simple::SimpleFieldLike;
+use crate::fields::traits::simple::SimpleFieldOrd;
+use crate::fields::traits::Array;
+use crate::fields::traits::FieldColumns;
+use crate::fields::traits::FieldType;
 use crate::fields::utils::get_annotations::forward_annotations;
 use crate::fields::utils::get_names::no_columns_names;
-use crate::{impl_FieldMin_FieldMax, impl_FieldSum_FieldAvg, impl_FieldType};
+use crate::impl_FieldMin_FieldMax;
+use crate::impl_FieldSum_FieldAvg;
+use crate::impl_FieldType;
 
 impl_FieldType!(bool, Bool);
 impl SimpleFieldEq for bool {}

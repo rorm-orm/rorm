@@ -1,17 +1,19 @@
-use crate::Row;
 use std::net::IpAddr;
 use std::net::Ipv4Addr;
 use std::net::Ipv6Addr;
 
-use crate::conditions::Value;
-use crate::fields::traits::into_value::IntoValue;
-use crate::fields::traits::simple::{SimpleFieldEq, SimpleFieldIn};
-use crate::fields::traits::FieldType;
-use crate::impl_FieldType;
 use ipnetwork::IpNetwork;
 use ipnetwork::Ipv4Network;
 use ipnetwork::Ipv6Network;
 use rorm_db::row::RowError;
+
+use crate::conditions::Value;
+use crate::fields::traits::into_value::IntoValue;
+use crate::fields::traits::simple::SimpleFieldEq;
+use crate::fields::traits::simple::SimpleFieldIn;
+use crate::fields::traits::FieldType;
+use crate::impl_FieldType;
+use crate::Row;
 
 impl_FieldType!(IpNetwork, IpNetwork);
 impl<'a> IntoValue<'a> for IpNetwork {

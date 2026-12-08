@@ -2,7 +2,8 @@
 
 use std::marker::PhantomData;
 
-use rorm_db::row::{DecodeOwned, RowError};
+use rorm_db::row::DecodeOwned;
+use rorm_db::row::RowError;
 use rorm_db::Row;
 
 /// Something which decodes a [value](Self::Result) from a [`&Row`](rorm_db::Row)

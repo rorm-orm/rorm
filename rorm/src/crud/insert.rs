@@ -12,9 +12,11 @@ use crate::crud::selector::Selector;
 use crate::fields::proxy;
 use crate::fields::proxy::FieldProxy;
 use crate::fields::utils::column_name::ColumnName;
-use crate::internal::patch::{IntoPatchCow, PatchCow};
+use crate::internal::patch::IntoPatchCow;
+use crate::internal::patch::PatchCow;
 use crate::internal::query_context::QueryContext;
-use crate::model::{Model, Patch};
+use crate::model::Model;
+use crate::model::Patch;
 
 /// Create an INSERT query.
 ///

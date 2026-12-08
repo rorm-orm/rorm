@@ -13,7 +13,8 @@ pub mod query;
 pub mod selector;
 pub mod update;
 
-use rorm_db::database::{JoinTable, Joins};
+use rorm_db::database::JoinTable;
+use rorm_db::database::Joins;
 
 use crate::internal::field::SingleColumnField;
 use crate::model::Model;

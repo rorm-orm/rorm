@@ -1,9 +1,12 @@
 //! This module defines a wrapper for sqlx's AnyRow
 
+use sqlx::ValueRef;
+
 pub use self::error::*;
 pub use self::index::*;
-use crate::internal::any::{AnyDecode, AnyRow, AnyType};
-use sqlx::ValueRef;
+use crate::internal::any::AnyDecode;
+use crate::internal::any::AnyRow;
+use crate::internal::any::AnyType;
 
 mod error;
 mod get;

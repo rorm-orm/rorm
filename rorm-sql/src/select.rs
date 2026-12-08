@@ -1,11 +1,16 @@
 use std::fmt::Write;
 
-use crate::conditional::{BuildCondition, Condition};
-use crate::join_table::{JoinTable, JoinTableImpl};
+use crate::conditional::BuildCondition;
+use crate::conditional::Condition;
+use crate::join_table::JoinTable;
+use crate::join_table::JoinTableImpl;
 use crate::limit_clause::LimitClause;
-use crate::ordering::{OrderByEntry, Ordering};
-use crate::select_column::{SelectColumn, SelectColumnImpl};
-use crate::{DBImpl, Value};
+use crate::ordering::OrderByEntry;
+use crate::ordering::Ordering;
+use crate::select_column::SelectColumn;
+use crate::select_column::SelectColumnImpl;
+use crate::DBImpl;
+use crate::Value;
 
 /// Select builder
 ///

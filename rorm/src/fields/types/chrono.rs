@@ -1,9 +1,16 @@
-use chrono::{DateTime, NaiveDate, NaiveDateTime, NaiveTime, Utc};
+use chrono::DateTime;
+use chrono::NaiveDate;
+use chrono::NaiveDateTime;
+use chrono::NaiveTime;
+use chrono::Utc;
 
 use crate::conditions::Value;
 use crate::fields::traits::into_value::IntoValue;
-use crate::fields::traits::simple::{SimpleFieldEq, SimpleFieldIn, SimpleFieldOrd};
-use crate::{impl_FieldMin_FieldMax, impl_FieldType};
+use crate::fields::traits::simple::SimpleFieldEq;
+use crate::fields::traits::simple::SimpleFieldIn;
+use crate::fields::traits::simple::SimpleFieldOrd;
+use crate::impl_FieldMin_FieldMax;
+use crate::impl_FieldType;
 
 impl_FieldType!(NaiveTime, ChronoNaiveTime);
 impl<'a> IntoValue<'a> for NaiveTime {

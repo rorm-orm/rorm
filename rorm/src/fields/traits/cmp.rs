@@ -12,9 +12,14 @@
 //!   matches the type the trait is implemented on. This isn't enforced using trait bounds (yet?) to reduce complexity.
 
 use super::FieldType;
-use crate::conditions::{Binary, BinaryOperator, Column, Condition};
-use crate::fields::proxy::{FieldProxy, FieldProxyImpl};
-use crate::internal::field::{Field, SingleColumnField};
+use crate::conditions::Binary;
+use crate::conditions::BinaryOperator;
+use crate::conditions::Column;
+use crate::conditions::Condition;
+use crate::fields::proxy::FieldProxy;
+use crate::fields::proxy::FieldProxyImpl;
+use crate::internal::field::Field;
+use crate::internal::field::SingleColumnField;
 
 /// Trait for equality comparisons.
 ///

@@ -1,27 +1,44 @@
 //! Utilities for writing tests
 
-use crate::crud::selector::Selector;
-use crate::Model;
-use rorm_cli::make_migrations::{run_make_migrations, MakeMigrationsOptions};
-use rorm_cli::migrate::apply::apply_operation;
-use rorm_db::{Database, DatabaseConfiguration};
-use rorm_declaration::config::DatabaseDriver;
-use rorm_declaration::imr;
-use rorm_declaration::migration::{Migration, MigrationFile};
-use rorm_macro::impl_tuple;
 use std::env::temp_dir;
 use std::error::Error;
+use std::fs;
 use std::fs::File;
-use std::future::{poll_fn, Future};
-use std::hash::{BuildHasher, Hasher, RandomState};
-use std::net::{Ipv4Addr, SocketAddr, TcpStream};
-use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
+use std::future::poll_fn;
+use std::future::Future;
+use std::hash::BuildHasher;
+use std::hash::Hasher;
+use std::hash::RandomState;
+use std::io;
+use std::net::Ipv4Addr;
+use std::net::SocketAddr;
+use std::net::TcpStream;
+use std::panic::catch_unwind;
+use std::panic::resume_unwind;
+use std::panic::AssertUnwindSafe;
 use std::path::Path;
 use std::pin::pin;
-use std::process::{Child, Command, Stdio};
+use std::process::Child;
+use std::process::Command;
+use std::process::Stdio;
 use std::task::Poll;
-use std::time::{Duration, Instant};
-use std::{fs, io, thread};
+use std::thread;
+use std::time::Duration;
+use std::time::Instant;
+
+use rorm_cli::make_migrations::run_make_migrations;
+use rorm_cli::make_migrations::MakeMigrationsOptions;
+use rorm_cli::migrate::apply::apply_operation;
+use rorm_db::Database;
+use rorm_db::DatabaseConfiguration;
+use rorm_declaration::config::DatabaseDriver;
+use rorm_declaration::imr;
+use rorm_declaration::migration::Migration;
+use rorm_declaration::migration::MigrationFile;
+use rorm_macro::impl_tuple;
+
+use crate::crud::selector::Selector;
+use crate::Model;
 
 /// Error type used by this module's private helpers
 type DynError = Box<dyn Error + Send + Sync + 'static>;

@@ -2,22 +2,32 @@
 
 use std::borrow::Cow;
 use std::collections::HashMap;
+use std::fmt;
 use std::fmt::Write;
-use std::ops::{Deref, DerefMut};
-use std::{fmt, mem};
+use std::mem;
+use std::ops::Deref;
+use std::ops::DerefMut;
 
 use rorm_db::sql::join_table::JoinType;
 use rorm_db::sql::ordering::Ordering;
-use tracing::{trace, trace_span, Span};
+use tracing::trace;
+use tracing::trace_span;
+use tracing::Span;
 
-use crate::conditions::{BinaryOperator, Condition, Value};
+use crate::conditions::BinaryOperator;
+use crate::conditions::Condition;
+use crate::conditions::Value;
 use crate::crud::selector::AggregatedColumn;
 use crate::fields::proxy::FieldProxyImpl;
-use crate::fields::traits::{Array, FieldType};
+use crate::fields::traits::Array;
+use crate::fields::traits::FieldType;
 use crate::fields::utils::column_name::ColumnName;
 use crate::internal::field::Field;
-use crate::internal::query_context::flat_conditions::{FlatCondition, GetConditionError};
-use crate::internal::relation_path::{Path, PathField, PathId};
+use crate::internal::query_context::flat_conditions::FlatCondition;
+use crate::internal::query_context::flat_conditions::GetConditionError;
+use crate::internal::relation_path::Path;
+use crate::internal::relation_path::PathField;
+use crate::internal::relation_path::PathId;
 use crate::Model;
 
 pub mod flat_conditions;

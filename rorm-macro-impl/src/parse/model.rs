@@ -1,8 +1,18 @@
 use darling::FromAttributes;
-use proc_macro2::{Ident, TokenStream};
-use syn::{parse2, Field, Generics, ItemStruct, LitInt, LitStr, Type, Visibility};
+use proc_macro2::Ident;
+use proc_macro2::TokenStream;
+use syn::parse2;
+use syn::Field;
+use syn::Generics;
+use syn::ItemStruct;
+use syn::LitInt;
+use syn::LitStr;
+use syn::Type;
+use syn::Visibility;
 
-use crate::parse::annotations::{Default, Index, OnAction};
+use crate::parse::annotations::Default;
+use crate::parse::annotations::Index;
+use crate::parse::annotations::OnAction;
 use crate::parse::get_fields_named;
 
 pub fn parse_model(tokens: TokenStream) -> darling::Result<ParsedModel> {

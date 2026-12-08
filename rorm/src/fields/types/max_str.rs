@@ -1,7 +1,9 @@
-use std::borrow::{Borrow, Cow};
+use std::borrow::Borrow;
+use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::fmt;
-use std::hash::{Hash, Hasher};
+use std::hash::Hash;
+use std::hash::Hasher;
 use std::ops::Deref;
 use std::str::FromStr;
 
@@ -9,19 +11,28 @@ use rorm_db::row::RowError;
 use rorm_db::sql::value::NullType;
 use rorm_db::Row;
 use serde::de::Unexpected;
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::Deserialize;
+use serde::Deserializer;
+use serde::Serialize;
+use serde::Serializer;
 
 use crate::conditions::Value;
 use crate::fields::traits::into_value::IntoValue;
+use crate::fields::traits::simple::SimpleFieldEq;
 #[cfg(feature = "postgres-only")]
 use crate::fields::traits::simple::SimpleFieldILike;
-use crate::fields::traits::simple::{SimpleFieldEq, SimpleFieldIn, SimpleFieldLike};
-use crate::fields::traits::{Array, FieldColumns, FieldType};
-use crate::fields::types::max_str_impl::{LenImpl, NumBytes};
+use crate::fields::traits::simple::SimpleFieldIn;
+use crate::fields::traits::simple::SimpleFieldLike;
+use crate::fields::traits::Array;
+use crate::fields::traits::FieldColumns;
+use crate::fields::traits::FieldType;
+use crate::fields::types::max_str_impl::LenImpl;
+use crate::fields::types::max_str_impl::NumBytes;
 use crate::fields::utils::const_fn::Contains;
 use crate::fields::utils::get_annotations::merge_annotations;
 use crate::fields::utils::get_names::single_column_name;
-use crate::internal::hmr::annotations::{Annotations, MaxLength};
+use crate::internal::hmr::annotations::Annotations;
+use crate::internal::hmr::annotations::MaxLength;
 
 /// String which is restricted to a maximum length
 ///
@@ -425,7 +436,10 @@ where
 
 #[cfg(feature = "utoipa")]
 mod utoipa_impl {
-    use utoipa::openapi::{Object, RefOr, Schema, SchemaType};
+    use utoipa::openapi::Object;
+    use utoipa::openapi::RefOr;
+    use utoipa::openapi::Schema;
+    use utoipa::openapi::SchemaType;
     use utoipa::ToSchema;
 
     use crate::fields::types::max_str_impl::LenImpl;
@@ -443,11 +457,12 @@ mod utoipa_impl {
 
 #[cfg(feature = "schemars1")]
 mod schemars1_impl {
+    use std::borrow::Cow;
+
     use schemars1::json_schema;
     use schemars1::JsonSchema;
     use schemars1::Schema;
     use schemars1::SchemaGenerator;
-    use std::borrow::Cow;
 
     use crate::fields::types::MaxStr;
 
@@ -468,7 +483,10 @@ mod schemars1_impl {
 #[cfg(feature = "schemars08")]
 mod schemars08_impl {
     use schemars08::gen::SchemaGenerator;
-    use schemars08::schema::{InstanceType, Schema, SchemaObject, SingleOrVec};
+    use schemars08::schema::InstanceType;
+    use schemars08::schema::Schema;
+    use schemars08::schema::SchemaObject;
+    use schemars08::schema::SingleOrVec;
     use schemars08::JsonSchema;
 
     use crate::fields::types::MaxStr;

@@ -6,12 +6,15 @@ use rorm_db::database;
 use rorm_db::error::Error;
 use rorm_db::executor::Executor;
 
-use crate::conditions::{Condition, DynamicCollection};
+use crate::conditions::Condition;
+use crate::conditions::DynamicCollection;
 use crate::crud::condition_joins;
 use crate::crud::selector::Selector;
-use crate::internal::patch::{IntoPatchCow, PatchCow};
+use crate::internal::patch::IntoPatchCow;
+use crate::internal::patch::PatchCow;
 use crate::internal::query_context::QueryContext;
-use crate::model::{Identifiable, Model};
+use crate::model::Identifiable;
+use crate::model::Model;
 use crate::Patch;
 
 /// Create a DELETE query.

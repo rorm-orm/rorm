@@ -1,11 +1,14 @@
 //! Internal storage of [`TransactionHook`]s
 
-use std::any::{Any, TypeId};
+use std::any::Any;
+use std::any::TypeId;
 use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
 
-use crate::transaction::{Transaction, TransactionError, TransactionHook};
+use crate::transaction::Transaction;
+use crate::transaction::TransactionError;
+use crate::transaction::TransactionHook;
 
 /// Internal storage of [`TransactionHook`]s
 #[derive(Default)]

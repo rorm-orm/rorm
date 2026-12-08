@@ -24,8 +24,10 @@ mod url;
 mod uuid;
 
 pub use back_ref::BackRef;
-pub use cascading_foreign_model::{CascadingForeignModel, CascadingForeignModelByField};
-pub use foreign_model::{ForeignModel, ForeignModelByField};
+pub use cascading_foreign_model::CascadingForeignModel;
+pub use cascading_foreign_model::CascadingForeignModelByField;
+pub use foreign_model::ForeignModel;
+pub use foreign_model::ForeignModelByField;
 pub use json::Json;
 pub use max_str::MaxStr;
 #[cfg(feature = "msgpack")]

@@ -2,11 +2,15 @@
 
 use std::cmp::Ordering;
 use std::fmt;
-use std::hash::{Hash, Hasher};
+use std::hash::Hash;
+use std::hash::Hasher;
 
 use rorm_db::Executor;
 
-use crate::conditions::{Binary, BinaryOperator, Column, Condition};
+use crate::conditions::Binary;
+use crate::conditions::BinaryOperator;
+use crate::conditions::Column;
+use crate::conditions::Condition;
 use crate::crud::query::query;
 use crate::crud::selector::Selector;
 use crate::fields::proxy;

@@ -1,4 +1,5 @@
-use rorm::fields::types::{CascadingForeignModel, MaxStr};
+use rorm::fields::types::CascadingForeignModel;
+use rorm::fields::types::MaxStr;
 use rorm::prelude::*;
 use time::OffsetDateTime;
 use uuid::Uuid;

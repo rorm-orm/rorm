@@ -1,5 +1,7 @@
 use crate::conditions::collections::CollectionOperator;
-use crate::conditions::{BinaryOperator, Condition, Value};
+use crate::conditions::BinaryOperator;
+use crate::conditions::Condition;
+use crate::conditions::Value;
 use crate::internal::query_context::flat_conditions::FlatCondition;
 use crate::internal::query_context::ConditionBuilder;
 

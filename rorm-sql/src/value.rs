@@ -1,5 +1,12 @@
-use chrono::{DateTime, NaiveDate, NaiveDateTime, NaiveTime, Utc};
-use time::{Date, OffsetDateTime, PrimitiveDateTime, Time};
+use chrono::DateTime;
+use chrono::NaiveDate;
+use chrono::NaiveDateTime;
+use chrono::NaiveTime;
+use chrono::Utc;
+use time::Date;
+use time::OffsetDateTime;
+use time::PrimitiveDateTime;
+use time::Time;
 use uuid::Uuid;
 
 /// This enum represents a [Null](Value::Null)'s type

@@ -1,10 +1,13 @@
-use std::fmt::{Debug, Error, Write};
+use std::fmt::Debug;
+use std::fmt::Error;
+use std::fmt::Write;
 
 #[cfg(feature = "postgres")]
 use crate::db_specific::postgres;
 #[cfg(feature = "sqlite")]
 use crate::db_specific::sqlite;
-use crate::value::{NullType, Value};
+use crate::value::NullType;
+use crate::value::Value;
 use crate::DBImpl;
 
 /// An expression using a single value

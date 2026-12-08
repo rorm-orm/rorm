@@ -1,12 +1,20 @@
-use crate::conditions::{Binary, BinaryOperator, Column, Condition};
+use std::cmp::Ordering;
+use std::fmt;
+use std::hash::Hash;
+use std::hash::Hasher;
+
+use rorm_db::Executor;
+
+use crate::conditions::Binary;
+use crate::conditions::BinaryOperator;
+use crate::conditions::Column;
+use crate::conditions::Condition;
 use crate::crud::selector::Selector;
 use crate::fields::proxy;
 use crate::internal::field::SingleColumnField;
-use crate::{query, Model, Patch};
-use rorm_db::Executor;
-use std::cmp::Ordering;
-use std::fmt;
-use std::hash::{Hash, Hasher};
+use crate::query;
+use crate::Model;
+use crate::Patch;
 
 /// Alias for [`CascadingForeignModelByField`] which only takes a model uses to its primary key.
 ///

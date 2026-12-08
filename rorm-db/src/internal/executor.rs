@@ -2,14 +2,20 @@ use std::future::ready;
 
 use rorm_sql::value::Value;
 use rorm_sql::DBImpl;
-use sqlx::{AssertSqlSafe, SqlSafeStr};
+use sqlx::AssertSqlSafe;
+use sqlx::SqlSafeStr;
 
-use crate::executor::{DynamicExecutor, Executor, FetchGeneric};
+use crate::executor::DynamicExecutor;
+use crate::executor::Executor;
+use crate::executor::FetchGeneric;
 use crate::futures_util::BoxFuture;
-use crate::internal::any::{AnyExecutor, AnyPool};
+use crate::internal::any::AnyExecutor;
+use crate::internal::any::AnyPool;
 use crate::internal::bind_params::bind_param;
-use crate::transaction::{MaybeOwnedTransaction, Transaction};
-use crate::{Database, Error};
+use crate::transaction::MaybeOwnedTransaction;
+use crate::transaction::Transaction;
+use crate::Database;
+use crate::Error;
 
 impl<'exe> Executor<'exe> for &'exe mut Transaction {
     fn fetch_generic(self, query: String, values: Vec<Value<'_>>) -> FetchGeneric<'exe> {

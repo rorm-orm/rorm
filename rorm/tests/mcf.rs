@@ -2,15 +2,20 @@
 //!
 //! Every async test runs once per database (`sqlite::<test>` and `postgres::<test>`).
 
-use rorm::fields::proxy::{FieldProxy, FieldProxyImpl};
-use rorm::fields::types::{ForeignModel, ForeignModelByField};
+use std::fmt::Debug;
+
+use rorm::fields::proxy::FieldProxy;
+use rorm::fields::proxy::FieldProxyImpl;
+use rorm::fields::types::ForeignModel;
+use rorm::fields::types::ForeignModelByField;
 use rorm::internal::field::Field;
 use rorm::model::Identifiable;
 use rorm::testing::e;
 use rorm::testing::TestDb;
-use rorm::{FieldType, Model};
-use rorm_db::{Database, Executor};
-use std::fmt::Debug;
+use rorm::FieldType;
+use rorm::Model;
+use rorm_db::Database;
+use rorm_db::Executor;
 
 #[derive(Model, PartialEq, Debug)]
 #[rorm(experimental_generics)]

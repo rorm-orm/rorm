@@ -1,6 +1,7 @@
 use std::fmt::Write;
 
-use crate::create_column::{CreateColumn, CreateColumnImpl};
+use crate::create_column::CreateColumn;
+use crate::create_column::CreateColumnImpl;
 use crate::error::Error;
 use crate::Value;
 

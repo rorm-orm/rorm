@@ -1,6 +1,9 @@
 //! Extension trait to treat [`imr`] types as queryable and updatable state
 
-use rorm_declaration::imr::{Annotation, Field, InternalModelFormat, Model};
+use rorm_declaration::imr::Annotation;
+use rorm_declaration::imr::Field;
+use rorm_declaration::imr::InternalModelFormat;
+use rorm_declaration::imr::Model;
 use rorm_declaration::migration::Operation;
 use thiserror::Error;
 
@@ -271,9 +274,12 @@ impl ModelExt for Model {
 
 #[cfg(test)]
 mod test_indexes {
-    use rorm_declaration::imr::{
-        Annotation, DbType, Field, Index, IndexValue, InternalModelFormat,
-    };
+    use rorm_declaration::imr::Annotation;
+    use rorm_declaration::imr::DbType;
+    use rorm_declaration::imr::Field;
+    use rorm_declaration::imr::Index;
+    use rorm_declaration::imr::IndexValue;
+    use rorm_declaration::imr::InternalModelFormat;
     use rorm_declaration::migration::Operation;
 
     use crate::utils::imr_as_state::InternalModelFormatExt;
@@ -381,7 +387,11 @@ mod test_indexes {
 
 #[cfg(test)]
 mod test_alter {
-    use rorm_declaration::imr::{Annotation, DbType, Field, Index, InternalModelFormat};
+    use rorm_declaration::imr::Annotation;
+    use rorm_declaration::imr::DbType;
+    use rorm_declaration::imr::Field;
+    use rorm_declaration::imr::Index;
+    use rorm_declaration::imr::InternalModelFormat;
     use rorm_declaration::migration::Operation;
 
     use crate::utils::imr_as_state::InternalModelFormatExt;

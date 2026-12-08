@@ -4,12 +4,17 @@ pub mod user;
 use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
 use axum::http::StatusCode;
-use axum::response::{IntoResponse, Response};
-use axum::routing::{delete, get, post, put};
+use axum::response::IntoResponse;
+use axum::response::Response;
+use axum::routing::delete;
+use axum::routing::get;
+use axum::routing::post;
+use axum::routing::put;
 use axum::Router;
 use rorm::db::transaction::TransactionError;
 use rorm::Database;
-use tower_sessions::{session, Session};
+use tower_sessions::session;
+use tower_sessions::Session;
 
 use crate::models::user::User;
 

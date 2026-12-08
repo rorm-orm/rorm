@@ -1,8 +1,11 @@
-use clap::{Parser, Subcommand};
+use clap::Parser;
+use clap::Subcommand;
 
 use crate::init::init;
-use crate::make_migrations::{run_make_migrations, MakeMigrationsOptions};
-use crate::migrate::{run_migrate, MigrateOptions};
+use crate::make_migrations::run_make_migrations;
+use crate::make_migrations::MakeMigrationsOptions;
+use crate::migrate::run_migrate;
+use crate::migrate::MigrateOptions;
 use crate::squash_migrations::squash_migrations;
 
 #[derive(Subcommand)]

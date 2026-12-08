@@ -1,6 +1,7 @@
 use sqlx::SqlStr;
 use tracing::field::Empty;
-use tracing::{info_span, Span};
+use tracing::info_span;
+use tracing::Span;
 
 pub struct QuerySpanBuilder {
     /// Counts the number for bind parameters (`values: Vec<_>`)

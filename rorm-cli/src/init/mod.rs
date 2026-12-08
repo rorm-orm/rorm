@@ -1,8 +1,10 @@
 use std::fs;
 use std::path::Path;
 
-use rorm_declaration::config::{DatabaseConfig, DatabaseDriver};
-use tracing::{error, info};
+use rorm_declaration::config::DatabaseConfig;
+use rorm_declaration::config::DatabaseDriver;
+use tracing::error;
+use tracing::info;
 
 use crate::cli::InitDriver;
 use crate::migrate::config::DatabaseConfigFile;

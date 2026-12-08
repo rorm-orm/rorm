@@ -1,4 +1,5 @@
-use std::fmt::{Display, Formatter};
+use std::fmt::Display;
+use std::fmt::Formatter;
 
 #[cfg(any(feature = "postgres", feature = "sqlite"))]
 use rorm_declaration::imr::Annotation;

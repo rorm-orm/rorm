@@ -7,10 +7,15 @@
 #[cfg(all(feature = "all-drivers", feature = "postgres-only"))]
 compile_error!("You cannot enable postgres-only with other drivers active");
 
-pub use rorm_db::{Database, DatabaseConfiguration, DatabaseDriver, Error, Row};
+pub use rorm_db::Database;
+pub use rorm_db::DatabaseConfiguration;
+pub use rorm_db::DatabaseDriver;
+pub use rorm_db::Error;
+pub use rorm_db::Row;
 
 pub use crate::fields::traits::FieldType;
-pub use crate::model::{Model, Patch};
+pub use crate::model::Model;
+pub use crate::model::Patch;
 
 /// Re-export of [rorm-cli](rorm_cli)
 #[cfg(feature = "cli")]
@@ -30,11 +35,16 @@ pub use rorm_declaration::imr;
 
 /// A prelude of common types, traits and derive macros that are used by `rorm`
 pub mod prelude {
-    pub use rorm_macro::{DbEnum, Model, Patch};
+    pub use rorm_macro::DbEnum;
+    pub use rorm_macro::Model;
+    pub use rorm_macro::Patch;
 
     pub use crate::field;
-    pub use crate::fields::types::{BackRef, ForeignModel, ForeignModelByField};
-    pub use crate::model::{Model, Patch};
+    pub use crate::fields::types::BackRef;
+    pub use crate::fields::types::ForeignModel;
+    pub use crate::fields::types::ForeignModelByField;
+    pub use crate::model::Model;
+    pub use crate::model::Patch;
 }
 
 pub use crate::crud::delete::delete;

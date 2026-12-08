@@ -5,11 +5,15 @@ mod test;
 use std::fs;
 
 use anyhow::Context;
-use clap::{Parser, Subcommand};
+use clap::Parser;
+use clap::Subcommand;
 use rorm::config::DatabaseConfig;
-use rorm::{Database, DatabaseConfiguration, DatabaseDriver};
+use rorm::Database;
+use rorm::DatabaseConfiguration;
+use rorm::DatabaseDriver;
 use tokio::net::TcpListener;
-use tower_sessions::{MemoryStore, SessionManagerLayer};
+use tower_sessions::MemoryStore;
+use tower_sessions::SessionManagerLayer;
 use tracing::info;
 
 /// The cli

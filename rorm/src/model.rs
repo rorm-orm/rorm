@@ -2,12 +2,17 @@
 
 use rorm_declaration::imr;
 
-use crate::conditions::{Binary, BinaryOperator, Column, Value};
+use crate::conditions::Binary;
+use crate::conditions::BinaryOperator;
+use crate::conditions::Column;
+use crate::conditions::Value;
 use crate::crud::selector::Selector;
 use crate::fields::proxy;
 use crate::fields::utils::column_name::ColumnName;
-use crate::internal::field::{Field, SingleColumnField};
-use crate::internal::hmr::{AsImr, Source};
+use crate::internal::field::Field;
+use crate::internal::field::SingleColumnField;
+use crate::internal::hmr::AsImr;
+use crate::internal::hmr::Source;
 use crate::internal::relation_path::Path;
 use crate::internal::ConstRef;
 

@@ -1,5 +1,10 @@
-use crate::executor::{FetchAll, FetchGeneric, FetchOne, FetchOptional, FetchStream};
 use rorm_sql::limit_clause::LimitClause;
+
+use crate::executor::FetchAll;
+use crate::executor::FetchGeneric;
+use crate::executor::FetchOne;
+use crate::executor::FetchOptional;
+use crate::executor::FetchStream;
 
 /// Defines how [`query`](crate::database::query) returns its resulting rows.
 ///

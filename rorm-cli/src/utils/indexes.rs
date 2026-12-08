@@ -10,7 +10,11 @@
 
 use std::collections::HashMap;
 
-use rorm_declaration::imr::{Annotation, Field, Index, IndexValue, InternalModelFormat};
+use rorm_declaration::imr::Annotation;
+use rorm_declaration::imr::Field;
+use rorm_declaration::imr::Index;
+use rorm_declaration::imr::IndexValue;
+use rorm_declaration::imr::InternalModelFormat;
 
 /// Copy of `field` without any [`Annotation::Index`]
 pub fn without_indexes(field: &Field) -> Field {

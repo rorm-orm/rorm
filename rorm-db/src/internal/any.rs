@@ -6,20 +6,32 @@
 use std::future::Future;
 use std::ops::DerefMut;
 use std::pin::Pin;
-use std::task::{ready, Context, Poll};
+use std::task::ready;
+use std::task::Context;
+use std::task::Poll;
 
-use crate::futures_util::{BoxFuture, BoxStream};
-use crate::internal::query_span::QuerySpanBuilder;
-use crate::{DatabaseConfiguration, Error};
 use futures_core::Stream;
 use rorm_declaration::config::DatabaseDriver;
-use sqlx::query::Query;
 #[cfg(feature = "postgres")]
-use sqlx::{postgres, Postgres};
+use sqlx::postgres;
+use sqlx::query::Query;
 #[cfg(feature = "sqlite")]
-use sqlx::{sqlite, Sqlite};
-use sqlx::{Executor, Pool, SqlStr, Transaction};
+use sqlx::sqlite;
+use sqlx::Executor;
+use sqlx::Pool;
+#[cfg(feature = "postgres")]
+use sqlx::Postgres;
+use sqlx::SqlStr;
+#[cfg(feature = "sqlite")]
+use sqlx::Sqlite;
+use sqlx::Transaction;
 use tracing::Span;
+
+use crate::futures_util::BoxFuture;
+use crate::futures_util::BoxStream;
+use crate::internal::query_span::QuerySpanBuilder;
+use crate::DatabaseConfiguration;
+use crate::Error;
 
 /// Enum around [`Pool<DB>`]
 #[derive(Clone, Debug)]

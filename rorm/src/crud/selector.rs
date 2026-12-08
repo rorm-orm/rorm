@@ -1,13 +1,18 @@
 //! Trait for selecting stuff
 
-use rorm_db::row::{DecodeOwned, RowError};
-use rorm_db::sql::aggregation::SelectAggregator;
-use rorm_db::Row;
 use std::marker::PhantomData;
 
-use crate::crud::decoder::{Decoder, DirectDecoder};
-use crate::fields::proxy::{FieldProxy, FieldProxyImpl};
-use crate::fields::traits::{Array, FieldType};
+use rorm_db::row::DecodeOwned;
+use rorm_db::row::RowError;
+use rorm_db::sql::aggregation::SelectAggregator;
+use rorm_db::Row;
+
+use crate::crud::decoder::Decoder;
+use crate::crud::decoder::DirectDecoder;
+use crate::fields::proxy::FieldProxy;
+use crate::fields::proxy::FieldProxyImpl;
+use crate::fields::traits::Array;
+use crate::fields::traits::FieldType;
 use crate::internal::field::Field;
 use crate::internal::query_context::QueryContext;
 use crate::internal::relation_path::Path;

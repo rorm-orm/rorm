@@ -8,18 +8,32 @@
 
 use std::borrow::Cow;
 
-use rorm::db::database::{JoinTable, Joins};
-use rorm::db::sql::conditional::{
-    BinaryExpression, BinaryOperator, Condition, UnaryExpression, UnaryOperator,
-};
+use rorm::and;
+use rorm::db::database::JoinTable;
+use rorm::db::database::Joins;
+use rorm::db::sql::conditional::BinaryExpression;
+use rorm::db::sql::conditional::BinaryOperator;
+use rorm::db::sql::conditional::Condition;
+use rorm::db::sql::conditional::UnaryExpression;
+use rorm::db::sql::conditional::UnaryOperator;
 use rorm::db::sql::join_table::JoinType;
 use rorm::db::sql::value::Value;
-use rorm::prelude::{BackRef, ForeignModelByField};
-use rorm::testing::{ModelSelection, TestDb};
-use rorm::{and, delete, insert, or, query, update, Database};
+use rorm::delete;
+use rorm::insert;
+use rorm::or;
+use rorm::prelude::BackRef;
+use rorm::prelude::ForeignModelByField;
+use rorm::query;
+use rorm::testing::ModelSelection;
+use rorm::testing::TestDb;
+use rorm::update;
+use rorm::Database;
 use rorm_db::Executor;
 
-use crate::common::forum::{Comment, Post, Thread, User};
+use crate::common::forum::Comment;
+use crate::common::forum::Post;
+use crate::common::forum::Thread;
+use crate::common::forum::User;
 
 mod common;
 
