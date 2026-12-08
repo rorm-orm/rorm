@@ -1,6 +1,6 @@
 [workspace]
 members = [
-    ".",
+    "rorm",
     "rorm-db",
     "rorm-declaration",
     "rorm-macro",
@@ -8,143 +8,7 @@ members = [
     "rorm-sql",
     "example-forum-server",
 ]
-
-[package]
-name = "rorm"
-version = "0.12.0"
-edition = "2021"
-repository = "https://github.com/rorm-orm/rorm"
-authors = ["gammelalf", "myOmikron <git@omikron.dev>"]
-categories = ["database"]
-keywords = ["database", "orm", "async"]
-description = "A asynchronous declarative ORM written in pure rust."
-homepage = "https://rorm.rs"
-documentation = "https://docs.rorm.rs"
-license = "MIT"
-# This has not really been checked yet,
-# but we definitely use language features from this version
-rust-version = "1.79.0"
-
-[lib]
-name = "rorm"
-path = "src/lib.rs"
-
-[dependencies]
-
-# Logging facade
-tracing = "~0.1"
-
-# Basic traits and types required for async
-futures-core = "~0.3" # Used for the stream trait
-
-# json serialization to communicate with the migrator
-serde_json = { version = "~1" }
-serde = { version = "~1" }
-toml = { version = "~1", optional = true }
-
-# Macro using linker magic to collect items from different code locations into a slice
-linkme = { version = "~0.3" } # Used to collect all models declared by any crate part of the final binary
-
-# Macro implemeting pin-projection
-pin-project = { version = "~1" } # Used to wrap futures and streams which are !Unpin
-
-rorm-db = { version = "~0.13", path = "./rorm-db", features = ["serde"] }
-rorm-macro = { version = "~0.12", path = "./rorm-macro" }
-rorm-declaration = { version = "~0.6", path = "./rorm-declaration" }
-
-# rorm-cli exposes interfaces to integrate the cli as library
-rorm-cli = { version = "~0.11", path = "./rorm-cli", default-features = false, optional = true }
-
-# Mac address support (postgres-only)
-mac_address = { version = "~1", optional = true }
-
-# Bitvec support (postgres-only)
-bit-vec = { version = "~0.8", optional = true }
-
-# Ip network support (postgres-only)
-ipnetwork = { version = "~0.21", optional = true }
-
-# Date and time support
-chrono = { version = ">=0.4.20", default-features = false, optional = true }
-time = { version = "~0.3", optional = true }
-
-# Uuid support
-uuid = { version = "~1", optional = true }
-
-# Url support
-url = { version = "~2", optional = true }
-
-# `MessagePack<T>` support
-rmp-serde = { version = "~1", optional = true }
-
-# `ToSchema` support for `MaxStr`
-utoipa = { version = "~4", optional = true }
-
-# `JsonSchema` support for `MaxStr`
-schemars1 = { package = "schemars", version = "~1", optional = true }
-schemars08 = { package = "schemars", version = "~0.8", optional = true }
-
-# `Zeroize` support for `MaxStr`
-zeroize = { version = "~1", optional = true }
-
-[package.metadata.docs.rs]
-features = [
-    "all-drivers",
-    "chrono",
-    "time",
-    "uuid",
-    "url",
-    "utoipa",
-    "schemars1",
-    "schemars08",
-    "zeroize",
-    "msgpack",
-    "cli",
-    "rustls",
-    "native-tls"
-]
-
-[features]
-default = [
-    "all-drivers",
-    "chrono",
-    "time",
-    "uuid",
-    "url",
-]
-
-# Drivers
-all-drivers = [
-    "rorm-db/postgres",
-    "rorm-cli?/postgres",
-    "rorm-db/sqlite",
-    "rorm-cli?/sqlite",
-]
-postgres-only = [
-    "rorm-db/postgres-only",
-    "rorm-cli?/postgres",
-    "dep:mac_address",
-    "dep:ipnetwork",
-    "dep:bit-vec",
-]
-
-# Extensions
-chrono = ["dep:chrono"]
-time = ["dep:time"]
-uuid = ["dep:uuid"]
-url = ["dep:url"]
-utoipa = ["dep:utoipa"]
-schemars1 = ["dep:schemars1"]
-schemars08 = ["dep:schemars08"]
-zeroize = ["dep:zeroize"]
-
-msgpack = ["dep:rmp-serde"]
-cli = ["dep:rorm-cli"]
-testing = ["cli", "dep:toml"]
-
-# TLS libraries
-rustls = ["rorm-db/rustls"]
-native-tls = ["rorm-db/native-tls"]
+resolver = "2"
 
 [profile.release-lto]
 inherits = "release"
@@ -153,18 +17,3 @@ lto = "fat"
 [profile.release-debug]
 inherits = "release"
 debug = true
-
-[dev-dependencies]
-rorm = { path = ".", default-features = false, features = ["testing"] }
-rorm-macro-impl = { path = "./rorm-macro-impl" }
-
-tokio = { version = "~1", features = ["macros"] }
-proc-macro2 = { version = "~1" }
-syn = { version = "~3" } # Parse files, search for derives and format the expansion with prettyplease
-prettyplease = { version = "~0.3" } # Simple code formatter taking syn as input
-trybuild = { version = "~1" } # Compiles a single rust file
-datatest-stable = { version = "~0.3" } # Test harness which generates cases from files
-
-[[test]]
-name = "derives"
-harness = false
