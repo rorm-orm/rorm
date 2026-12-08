@@ -1,3 +1,5 @@
+#![allow(clippy::incompatible_msrv)]
+
 use futures_core::future::BoxFuture;
 use rorm::fields::types::ForeignModel;
 use rorm_db::executor::{DynamicExecutor, FetchGeneric};
