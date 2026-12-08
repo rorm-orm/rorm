@@ -1,4 +1,4 @@
-# WIP
+# 0.13.0
 
 - Simplified decoding FieldType's
     - Removed select aliases

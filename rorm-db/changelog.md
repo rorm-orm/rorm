@@ -1,4 +1,4 @@
-# WIP
+# 0.14.0
 
 - Replaced tracing event with span
   The span is closed once the first row is yielded.

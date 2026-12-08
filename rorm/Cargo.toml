@@ -1,6 +1,6 @@
 [package]
 name = "rorm"
-version = "0.12.0"
+version = "0.13.0"
 edition = "2021"
 repository = "https://github.com/rorm-orm/rorm"
 authors = ["gammelalf", "myOmikron <git@omikron.dev>"]
@@ -19,6 +19,10 @@ name = "rorm"
 path = "src/lib.rs"
 
 [dependencies]
+rorm-db = { version = "~0.14", path = "../rorm-db", features = ["serde"] }
+rorm-macro = { version = "~0.13", path = "../rorm-macro" }
+rorm-declaration = { version = "~0.7", path = "../rorm-declaration" }
+rorm-cli = { version = "~0.12", path = "../rorm-cli", default-features = false, optional = true }
 
 # Logging facade
 tracing = "~0.1"
@@ -36,13 +40,6 @@ linkme = { version = "~0.3" } # Used to collect all models declared by any crate
 
 # Macro implemeting pin-projection
 pin-project = { version = "~1" } # Used to wrap futures and streams which are !Unpin
-
-rorm-db = { version = "~0.13", path = "../rorm-db", features = ["serde"] }
-rorm-macro = { version = "~0.12", path = "../rorm-macro" }
-rorm-declaration = { version = "~0.6", path = "../rorm-declaration" }
-
-# rorm-cli exposes interfaces to integrate the cli as library
-rorm-cli = { version = "~0.11", path = "../rorm-cli", default-features = false, optional = true }
 
 # Mac address support (postgres-only)
 mac_address = { version = "~1", optional = true }
