@@ -20,3 +20,4 @@ Since 0.13.1
         Joins other than `JoinType::Join` (INNER) alias the target table and join a copy of it,
         which is correlated to the target by primary key.
         Relative to the target, `RIGHT JOIN` behaves like `JOIN` and `FULL JOIN` like `LEFT JOIN`.
+- Removed "slow statement" warnings

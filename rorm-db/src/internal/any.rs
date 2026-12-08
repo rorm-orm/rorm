@@ -7,7 +7,6 @@ use std::future::Future;
 use std::ops::DerefMut;
 use std::pin::Pin;
 use std::task::{ready, Context, Poll};
-use std::time::Duration;
 
 use crate::futures_util::{BoxFuture, BoxStream};
 use crate::internal::query_span::QuerySpanBuilder;
@@ -19,8 +18,7 @@ use sqlx::query::Query;
 use sqlx::{postgres, Postgres};
 #[cfg(feature = "sqlite")]
 use sqlx::{sqlite, Sqlite};
-use sqlx::{ConnectOptions, Executor, Pool, SqlStr, Transaction};
-use tracing::log::LevelFilter;
+use sqlx::{Executor, Pool, SqlStr, Transaction};
 use tracing::Span;
 
 /// Enum around [`Pool<DB>`]
@@ -35,10 +33,6 @@ pub enum AnyPool {
 impl AnyPool {
     /// Opens a pool of connections to a database
     pub async fn connect(configuration: DatabaseConfiguration) -> Result<AnyPool, Error> {
-        /// All statements that take longer to execute than this value are considered
-        /// as slow statements.
-        const SLOW_STATEMENTS: Duration = Duration::from_millis(300);
-
         if configuration.max_connections < configuration.min_connections {
             return Err(Error::ConfigurationError(String::from(
                 "max_connections must not be less than min_connections",
@@ -61,8 +55,7 @@ impl AnyPool {
                 }
                 let connect_options = sqlite::SqliteConnectOptions::new()
                     .create_if_missing(true)
-                    .filename(filename)
-                    .log_slow_statements(LevelFilter::Warn, SLOW_STATEMENTS);
+                    .filename(filename);
                 AnyPool::Sqlite(
                     sqlite::SqlitePoolOptions::new()
                         .min_connections(configuration.min_connections)
@@ -89,8 +82,7 @@ impl AnyPool {
                     .port(*port)
                     .username(user.as_str())
                     .password(password.as_str())
-                    .database(name.as_str())
-                    .log_slow_statements(LevelFilter::Warn, SLOW_STATEMENTS);
+                    .database(name.as_str());
                 AnyPool::Postgres(
                     postgres::PgPoolOptions::new()
                         .min_connections(configuration.min_connections)
