@@ -75,7 +75,7 @@ use crate::join_table::{JoinTableData, JoinTableImpl, JoinType};
 use crate::on_conflict::OnConflict;
 use crate::ordering::OrderByEntry;
 use crate::select::Select;
-use crate::select_column::{SelectColumnData, SelectColumnImpl};
+use crate::select_column::{SelectColumnData, SelectColumnImpl, SelectExpr};
 use crate::update::{Update, UpdateData, UpdateImpl};
 use crate::value::Value;
 
@@ -479,18 +479,29 @@ impl DBImpl {
         select_alias: Option<&'until_build str>,
         aggregation: Option<SelectAggregator>,
     ) -> SelectColumnImpl<'until_build> {
-        let d = SelectColumnData {
+        self.select_expr(SelectExpr::Column(SelectColumnData {
             table_name,
             column_name,
             select_alias,
             aggregation,
-        };
+        }))
+    }
 
+    /**
+    The entry point for a select expression builder.
+
+    **Parameter**:
+    - `expr`: The expression to select
+     */
+    pub fn select_expr<'until_build>(
+        &self,
+        expr: SelectExpr<'until_build>,
+    ) -> SelectColumnImpl<'until_build> {
         match self {
             #[cfg(feature = "sqlite")]
-            DBImpl::SQLite => SelectColumnImpl::SQLite(d),
+            DBImpl::SQLite => SelectColumnImpl::SQLite(expr),
             #[cfg(feature = "postgres")]
-            DBImpl::Postgres => SelectColumnImpl::Postgres(d),
+            DBImpl::Postgres => SelectColumnImpl::Postgres(expr),
         }
     }
 }

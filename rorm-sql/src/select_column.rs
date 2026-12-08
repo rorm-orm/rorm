@@ -30,25 +30,46 @@ pub struct SelectColumnData<'until_build> {
 }
 
 /**
+Representation of a single expression to select.
+ */
+#[derive(Debug, Clone, Copy)]
+pub enum SelectExpr<'until_build> {
+    /// A column, optionally wrapped in an aggregation function
+    Column(SelectColumnData<'until_build>),
+    /// `COUNT(*)` i.e. the number of rows
+    CountAll {
+        /// Optional alias to set for the expression
+        select_alias: Option<&'until_build str>,
+    },
+}
+
+impl<'until_build> From<SelectColumnData<'until_build>> for SelectExpr<'until_build> {
+    fn from(data: SelectColumnData<'until_build>) -> Self {
+        Self::Column(data)
+    }
+}
+
+/**
 Representation of the column selector and implementation of the [SelectColumn] trait.
 
-Should only be constructed via [DBImpl::select_column](crate::DBImpl::select_column).
+Should only be constructed via [DBImpl::select_column](crate::DBImpl::select_column)
+or [DBImpl::select_expr](crate::DBImpl::select_expr).
  */
 #[derive(Clone, Debug)]
 pub enum SelectColumnImpl<'until_build> {
     /// SQLite representation of a column selector expression.
     #[cfg(feature = "sqlite")]
-    SQLite(SelectColumnData<'until_build>),
+    SQLite(SelectExpr<'until_build>),
     /// Postgres representation of a column selector expression.
     #[cfg(feature = "postgres")]
-    Postgres(SelectColumnData<'until_build>),
+    Postgres(SelectExpr<'until_build>),
 }
 
 impl SelectColumn for SelectColumnImpl<'_> {
     fn build(&self, s: &mut String) {
         match self {
             #[cfg(feature = "sqlite")]
-            SelectColumnImpl::SQLite(d) => {
+            SelectColumnImpl::SQLite(SelectExpr::Column(d)) => {
                 if let Some(aggregation) = d.aggregation {
                     match aggregation {
                         SelectAggregator::Avg => write!(s, "AVG("),
@@ -74,8 +95,16 @@ impl SelectColumn for SelectColumnImpl<'_> {
                     write!(s, " AS {alias}").unwrap();
                 }
             }
+            #[cfg(feature = "sqlite")]
+            SelectColumnImpl::SQLite(SelectExpr::CountAll { select_alias }) => {
+                write!(s, "COUNT(*)").unwrap();
+
+                if let Some(alias) = select_alias {
+                    write!(s, " AS {alias}").unwrap();
+                }
+            }
             #[cfg(feature = "postgres")]
-            SelectColumnImpl::Postgres(d) => {
+            SelectColumnImpl::Postgres(SelectExpr::Column(d)) => {
                 if let Some(aggregation) = d.aggregation {
                     match aggregation {
                         SelectAggregator::Avg => write!(s, "AVG("),
@@ -97,6 +126,14 @@ impl SelectColumn for SelectColumnImpl<'_> {
                 }
 
                 if let Some(alias) = d.select_alias {
+                    write!(s, " AS {alias}").unwrap();
+                }
+            }
+            #[cfg(feature = "postgres")]
+            SelectColumnImpl::Postgres(SelectExpr::CountAll { select_alias }) => {
+                write!(s, "COUNT(*)").unwrap();
+
+                if let Some(alias) = select_alias {
                     write!(s, " AS {alias}").unwrap();
                 }
             }

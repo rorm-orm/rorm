@@ -129,6 +129,12 @@ for __Generic_ValueSpaceImpl<T> {
         ::rorm::internal::ConstRef::REF
     }
 }
+impl<T: rorm::fields::traits::FieldType> __Generic_ValueSpaceImpl<T> {
+    /// Counts the rows i.e. selects `COUNT(*)`
+    pub const fn count(self) -> ::rorm::crud::selector::CountAll<Generic<T>> {
+        ::rorm::crud::selector::CountAll::new()
+    }
+}
 impl<T: rorm::fields::traits::FieldType> ::rorm::model::Model for Generic<T> {
     type Primary = __Generic_id<T>;
     type Fields<P: ::rorm::internal::relation_path::Path> = __Generic_Fields_Struct<

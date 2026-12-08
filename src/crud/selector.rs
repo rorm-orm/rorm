@@ -118,6 +118,49 @@ where
     }
 }
 
+/// Selects the number of rows i.e. `COUNT(*)`
+///
+/// Construct it using `MyModel.count()`.
+///
+/// This is equivalent to, but potentially much cheaper than, counting a `NOT NULL` column of `M`
+/// (for example its primary key) using [`FieldProxy::count`].
+pub struct CountAll<M> {
+    model: PhantomData<M>,
+}
+impl<M> CountAll<M> {
+    /// Constructs a new `CountAll`
+    ///
+    /// Prefer `MyModel.count()` over calling this directly.
+    pub const fn new() -> Self {
+        Self { model: PhantomData }
+    }
+}
+impl<M> Clone for CountAll<M> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl<M> Copy for CountAll<M> {}
+impl<M> Default for CountAll<M> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+impl<M: Model> Selector for CountAll<M> {
+    type Result = i64;
+    type Model = M;
+    type Decoder = DirectDecoder<i64>;
+    const INSERT_COMPATIBLE: bool = false;
+
+    fn select(self, ctx: &mut QueryContext) -> Self::Decoder {
+        let index = ctx.select_count_all();
+        DirectDecoder {
+            result: PhantomData,
+            index,
+        }
+    }
+}
+
 macro_rules! selectable {
     ($($index:tt : $S:ident,)+) => {
         impl<M: Model, $($S: Selector<Model = M>),+> Selector for ($($S,)+)

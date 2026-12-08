@@ -161,6 +161,37 @@ fn sqlite_order_by() {
 }
 
 #[test]
+fn count_all() {
+    assert_sql(
+        |db| rorm::query(db, Post.count()).one(),
+        r#"SELECT COUNT(*) FROM "post" LIMIT 1;"#,
+        r#"SELECT COUNT(*) FROM "post" LIMIT 1;"#,
+    );
+}
+
+#[test]
+fn count_all_with_condition() {
+    assert_sql(
+        |db| {
+            rorm::query(db, Post.count())
+                .condition(Post.thread.name.equals("rust"))
+                .one()
+        },
+        r#"SELECT COUNT(*) FROM "post" JOIN "thread" AS b ON ("b".id = "post".thread) WHERE ("b".name = $1) LIMIT 1;"#,
+        r#"SELECT COUNT(*) FROM "post" JOIN "thread" AS b ON ("b".id = "post".thread) WHERE ("b".name = ?) LIMIT 1;"#,
+    );
+}
+
+#[test]
+fn count_all_in_tuple() {
+    assert_sql(
+        |db| rorm::query(db, (Post.count(), Post.editor.count())).one(),
+        r#"SELECT COUNT(*), COUNT("post"."editor") FROM "post" LIMIT 1;"#,
+        r#"SELECT COUNT(*), COUNT("post"."editor") FROM "post" LIMIT 1;"#,
+    );
+}
+
+#[test]
 fn delete_one_step_path() {
     assert_sql(
         |db| rorm::delete(db, Post).condition(Post.thread.name.equals("rust")),

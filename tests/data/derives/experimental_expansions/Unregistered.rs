@@ -65,6 +65,12 @@ impl ::std::ops::Deref for __Unregistered_ValueSpaceImpl {
         ::rorm::internal::ConstRef::REF
     }
 }
+impl __Unregistered_ValueSpaceImpl {
+    /// Counts the rows i.e. selects `COUNT(*)`
+    pub const fn count(self) -> ::rorm::crud::selector::CountAll<Unregistered> {
+        ::rorm::crud::selector::CountAll::new()
+    }
+}
 impl ::rorm::model::Model for Unregistered {
     type Primary = __Unregistered_id;
     type Fields<P: ::rorm::internal::relation_path::Path> = __Unregistered_Fields_Struct<
