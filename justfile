@@ -10,7 +10,7 @@ publish-rorm-sql:
 
 publish-rorm-db:
     cargo publish --package rorm-db -F postgres-only --dry-run
-    cargo publish --package rorm-db -F all-drivers
+    cargo publish --package rorm-db -F all-driver
 
 publish-rorm-cli:
     cargo publish --package rorm-cli
