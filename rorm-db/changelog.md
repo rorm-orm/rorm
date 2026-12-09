@@ -1,3 +1,7 @@
+# 0.14.1
+
+- Replaced `!` with `Infallible`
+
 # 0.14.0
 
 - Replaced tracing event with span

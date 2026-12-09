@@ -391,7 +391,7 @@ impl<'exe> From<FetchGeneric<'exe>> for FetchRaw<'exe> {
 }
 impl Unpin for FetchRaw<'_> {}
 impl Stream for FetchRaw<'_> {
-    type Item = Result<!, Error>;
+    type Item = Result<std::convert::Infallible, Error>;
 
     fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
         loop {
