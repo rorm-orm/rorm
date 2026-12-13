@@ -6,89 +6,49 @@ use crate::db_specific::postgres;
 use crate::db_specific::sqlite;
 use crate::on_conflict::OnConflict;
 use crate::value::NullType;
-use crate::Value;
+use crate::{DBImpl, Value};
 
-/**
-Trait representing a insert builder.
- */
-pub trait Insert<'post_build> {
-    /**
-    Turns on ROLLBACK mode.
-
-    Only useful in case of an active transaction.
-
-    If the insert fails, the complete transaction will be rolled back.
-    The default case is to just stop the transaction, but not rollback any
-    prior successful executed queries.
-     */
-    fn rollback_transaction(self) -> Self;
-
-    /**
-    This method is used to build the INSERT query.
-    It returns the build query as well as a vector of values to bind to it.
-     */
-    fn build(self) -> (String, Vec<Value<'post_build>>);
-}
-
-/**
-Representation of the data of a INSERT operation in SQL.
-*/
+/// AST of an `INSERT` statement
 #[derive(Debug)]
-pub struct InsertData<'until_build, 'post_build> {
-    pub(crate) into_clause: &'until_build str,
-    pub(crate) columns: &'until_build [&'until_build str],
-    pub(crate) row_values: &'until_build [&'until_build [Value<'post_build>]],
-    pub(crate) lookup: Vec<Value<'post_build>>,
-    pub(crate) on_conflict: OnConflict,
-    pub(crate) returning_clause: Option<&'until_build [&'until_build str]>,
+pub struct Insert {
+    /// Table name
+    pub table: String,
+
+    /// Column names
+    pub columns: Vec<String>,
+
+    /// List of rows to insert
+    ///
+    /// The outer vec stores rows where each row is an inner vec which stores the row's values.
+    /// All inner vecs must have the same length as `columns`.
+    pub row_values: Vec<Vec<Value<'static>>>,
+
+    /// What to do if the inserted rows conflict with other rows?
+    pub on_conflict: OnConflict,
+
+    /// Columns to return for each inserted row
+    pub returning: Option<Vec<String>>,
 }
 
-/**
-Implementation of the [Insert] trait for the different implementations.
-
-Should only be constructed via [DBImpl::insert](crate::DBImpl::insert).
- */
-#[derive(Debug)]
-pub enum InsertImpl<'until_build, 'post_build> {
-    /**
-    SQLite representation of the INSERT operation.
-     */
-    #[cfg(feature = "sqlite")]
-    SQLite(InsertData<'until_build, 'post_build>),
-    /**
-    Postgres representation of the INSERT operation.
-     */
-    #[cfg(feature = "postgres")]
-    Postgres(InsertData<'until_build, 'post_build>),
-}
-
-impl<'post_build> Insert<'post_build> for InsertImpl<'_, 'post_build> {
-    fn rollback_transaction(mut self) -> Self {
-        match self {
+impl Insert {
+    /// Constructs the sql string for `dialect`
+    pub fn build(self, dialect: DBImpl) -> (String, Vec<Value<'static>>) {
+        let mut lookup = Vec::new();
+        match dialect {
             #[cfg(feature = "sqlite")]
-            InsertImpl::SQLite(ref mut d) => d.on_conflict = OnConflict::ROLLBACK,
-            #[cfg(feature = "postgres")]
-            InsertImpl::Postgres(ref mut d) => d.on_conflict = OnConflict::ROLLBACK,
-        };
-        self
-    }
-
-    fn build(self) -> (String, Vec<Value<'post_build>>) {
-        match self {
-            #[cfg(feature = "sqlite")]
-            InsertImpl::SQLite(mut d) => {
+            DBImpl::SQLite => {
                 // Handle case, if no columns should be inserted, aka an empty insert
-                if d.columns.is_empty() {
+                if self.columns.is_empty() {
                     let mut s = format!(
                         "INSERT {}INTO \"{}\" DEFAULT VALUES",
-                        match d.on_conflict {
+                        match self.on_conflict {
                             OnConflict::ABORT => "OR ABORT ",
                             OnConflict::ROLLBACK => "OR ROLLBACK ",
                         },
-                        d.into_clause,
+                        self.table,
                     );
 
-                    if let Some(ret_clause) = d.returning_clause {
+                    if let Some(ret_clause) = self.returning {
                         write!(s, " RETURNING ").unwrap();
 
                         for (idx, c) in ret_clause.iter().enumerate() {
@@ -101,26 +61,26 @@ impl<'post_build> Insert<'post_build> for InsertImpl<'_, 'post_build> {
                     }
                     write!(s, ";").unwrap();
 
-                    return (s, d.lookup);
+                    return (s, lookup);
                 }
 
                 let mut s = format!(
                     "INSERT {}INTO \"{}\" (",
-                    match d.on_conflict {
+                    match self.on_conflict {
                         OnConflict::ABORT => "OR ABORT ",
                         OnConflict::ROLLBACK => "OR ROLLBACK ",
                     },
-                    d.into_clause,
+                    self.table,
                 );
-                for (idx, x) in d.columns.iter().enumerate() {
+                for (idx, x) in self.columns.iter().enumerate() {
                     write!(s, "\"{x}\"").unwrap();
-                    if idx != d.columns.len() - 1 {
+                    if idx != self.columns.len() - 1 {
                         write!(s, ", ").unwrap();
                     }
                 }
                 write!(s, ") VALUES ").unwrap();
 
-                for (idx, x) in d.row_values.iter().enumerate() {
+                for (idx, x) in self.row_values.iter().enumerate() {
                     write!(s, "(").unwrap();
                     for (idx_2, y) in x.iter().enumerate() {
                         match y {
@@ -129,7 +89,7 @@ impl<'post_build> Insert<'post_build> for InsertImpl<'_, 'post_build> {
                             Value::Choice(c) => write!(s, "{}", sqlite::fmt(c)).unwrap(),
                             Value::Null(NullType::Choice) => write!(s, "NULL").unwrap(),
                             _ => {
-                                d.lookup.push(*y);
+                                lookup.push(*y);
                                 write!(s, "?").unwrap();
                             }
                         }
@@ -138,12 +98,12 @@ impl<'post_build> Insert<'post_build> for InsertImpl<'_, 'post_build> {
                         }
                     }
                     write!(s, ")").unwrap();
-                    if idx != d.row_values.len() - 1 {
+                    if idx != self.row_values.len() - 1 {
                         write!(s, ", ").unwrap();
                     }
                 }
 
-                if let Some(ret_clause) = d.returning_clause {
+                if let Some(ret_clause) = self.returning {
                     write!(s, " RETURNING ").unwrap();
 
                     for (idx, c) in ret_clause.iter().enumerate() {
@@ -157,14 +117,14 @@ impl<'post_build> Insert<'post_build> for InsertImpl<'_, 'post_build> {
 
                 write!(s, ";").unwrap();
 
-                (s, d.lookup)
+                (s, lookup)
             }
             #[cfg(feature = "postgres")]
-            InsertImpl::Postgres(mut d) => {
-                if d.columns.is_empty() {
-                    let mut s = format!("INSERT INTO \"{}\" DEFAULT VALUES", d.into_clause);
+            DBImpl::Postgres => {
+                if self.columns.is_empty() {
+                    let mut s = format!("INSERT INTO \"{}\" DEFAULT VALUES", self.table);
 
-                    if let Some(ret_clause) = d.returning_clause {
+                    if let Some(ret_clause) = self.returning {
                         write!(s, " RETURNING ").unwrap();
 
                         for (idx, c) in ret_clause.iter().enumerate() {
@@ -177,19 +137,19 @@ impl<'post_build> Insert<'post_build> for InsertImpl<'_, 'post_build> {
                     }
                     write!(s, ";").unwrap();
 
-                    return (s, d.lookup);
+                    return (s, lookup);
                 }
 
-                let mut s = format!("INSERT INTO \"{}\" (", d.into_clause);
-                for (idx, x) in d.columns.iter().enumerate() {
+                let mut s = format!("INSERT INTO \"{}\" (", self.table);
+                for (idx, x) in self.columns.iter().enumerate() {
                     write!(s, "\"{x}\"").unwrap();
-                    if idx != d.columns.len() - 1 {
+                    if idx != self.columns.len() - 1 {
                         write!(s, ", ").unwrap();
                     }
                 }
                 write!(s, ") VALUES ").unwrap();
 
-                for (idx, x) in d.row_values.iter().enumerate() {
+                for (idx, x) in self.row_values.iter().enumerate() {
                     write!(s, "(").unwrap();
                     for (idx_2, y) in x.iter().enumerate() {
                         match y {
@@ -198,8 +158,8 @@ impl<'post_build> Insert<'post_build> for InsertImpl<'_, 'post_build> {
                             Value::Choice(c) => write!(s, "{}", postgres::fmt(c)).unwrap(),
                             Value::Null(NullType::Choice) => write!(s, "NULL").unwrap(),
                             _ => {
-                                d.lookup.push(*y);
-                                write!(s, "${}", d.lookup.len()).unwrap();
+                                lookup.push(*y);
+                                write!(s, "${}", lookup.len()).unwrap();
                             }
                         }
                         if idx_2 != x.len() - 1 {
@@ -207,12 +167,12 @@ impl<'post_build> Insert<'post_build> for InsertImpl<'_, 'post_build> {
                         }
                     }
                     write!(s, ")").unwrap();
-                    if idx != d.row_values.len() - 1 {
+                    if idx != self.row_values.len() - 1 {
                         write!(s, ", ").unwrap();
                     }
                 }
 
-                if let Some(ret_clause) = d.returning_clause {
+                if let Some(ret_clause) = self.returning {
                     write!(s, " RETURNING ").unwrap();
 
                     for (idx, c) in ret_clause.iter().enumerate() {
@@ -226,7 +186,7 @@ impl<'post_build> Insert<'post_build> for InsertImpl<'_, 'post_build> {
 
                 write!(s, ";").unwrap();
 
-                (s, d.lookup)
+                (s, lookup)
             }
         }
     }

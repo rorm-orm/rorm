@@ -1,82 +1,27 @@
 //! [`Database`] struct and several common operations
 
-use std::borrow::Cow;
 use std::sync::Arc;
-
-use rorm_declaration::config::DatabaseDriver;
-use rorm_sql::conditional;
-use rorm_sql::delete::Delete;
-use rorm_sql::insert::Insert;
-use rorm_sql::join_table::JoinTableData;
-use rorm_sql::join_table::JoinTableImpl;
-use rorm_sql::ordering::OrderByEntry;
-#[cfg(feature = "postgres-only")]
-use rorm_sql::select::LockingClause;
-use rorm_sql::select_column::SelectExpr;
-use rorm_sql::update::Update;
-use rorm_sql::value::Value;
-use rorm_sql::DBImpl;
-use tracing::warn;
 
 use crate::error::Error;
 use crate::executor::Executor;
-use crate::executor::FetchGeneric;
 use crate::internal::any::AnyPool;
 pub use crate::query_type::QueryType;
 use crate::row::Row;
 use crate::transaction::Transaction;
 use crate::transaction::TransactionError;
-
-/**
-Type alias for [`SelectExpr`].
-
-As all databases use currently the same fields, a type alias is sufficient.
-*/
-pub type ColumnSelector<'a> = SelectExpr<'a>;
-
-/**
-Type alias for [`JoinTableData`].
-
-As all databases use currently the same fields, a type alias is sufficient.
-*/
-pub type JoinTable<'until_build, 'post_build> = JoinTableData<'until_build, 'post_build>;
-
-/// Tables to join in a [`delete`] or [`update`] bundled with the target table's primary key.
-///
-/// The join conditions and the statement's condition reference the target table
-/// by its plain name, like in [`query`].
-#[derive(Copy, Clone, Debug)]
-pub struct Joins<'a> {
-    /// Name of the target table's primary key column
-    ///
-    /// It is only used if a table is joined with another type than [`JoinType::Join`](rorm_sql::join_table::JoinType::Join).
-    pub primary_key: &'a str,
-
-    /// Tables to join
-    ///
-    /// An empty slice is the same as passing no `Joins` at all.
-    pub tables: &'a [JoinTable<'a, 'a>],
-}
-
-/// Maps join tables onto `dialect`
-///
-/// The conditions are borrowed, not cloned.
-fn dialect_join_tables<'p>(
-    dialect: DBImpl,
-    tables: &'p [JoinTable<'_, '_>],
-) -> Vec<JoinTableImpl<'p, 'p>> {
-    tables
-        .iter()
-        .map(|j| {
-            dialect.join_table(
-                j.join_type,
-                j.table_name,
-                j.join_alias,
-                Cow::Borrowed(&*j.join_condition),
-            )
-        })
-        .collect()
-}
+use rorm_declaration::config::DatabaseDriver;
+use rorm_sql::conditional;
+use rorm_sql::delete::Delete;
+use rorm_sql::insert::Insert;
+use rorm_sql::join_table::{Join, Joins};
+use rorm_sql::on_conflict::OnConflict;
+#[cfg(feature = "postgres-only")]
+use rorm_sql::select::LockingClause;
+use rorm_sql::select::{OrderBy, Select};
+use rorm_sql::select_column::SelectExpr;
+use rorm_sql::update::Update;
+use rorm_sql::value::Value;
+use tracing::warn;
 
 /// Configuration use in [`Database::connect`].
 #[derive(Debug, Clone)]
@@ -201,41 +146,34 @@ impl Drop for Database {
 pub fn query<'exe, 'data, Q: QueryType<'exe>>(
     executor: impl Executor<'exe>,
     model: &str,
-    columns: &[ColumnSelector<'data>],
-    joins: &[JoinTable<'data, 'data>],
-    conditions: Option<&conditional::Condition<'data>>,
-    order_by_clause: &[OrderByEntry<'_>],
-    limit: Option<Q::LimitOrOffset>,
+    exprs: Vec<SelectExpr>,
+    joins: Vec<Join>,
+    condition: Option<conditional::Condition<'static>>,
+    order_by: Vec<OrderBy>,
+    limit_of_offset: Option<Q::LimitOrOffset>,
     distinct: bool,
     #[cfg(feature = "postgres-only")] locking_clause: Option<LockingClause>,
 ) -> Q {
-    let columns: Vec<_> = columns
-        .iter()
-        .map(|c| executor.dialect().select_expr(*c))
-        .collect();
-    let joins = dialect_join_tables(executor.dialect(), joins);
-    let mut q = executor
-        .dialect()
-        .select(&columns, model, &joins, order_by_clause);
-
-    if let Some(condition) = conditions {
-        q = q.where_clause(condition);
+    let mut limit = None;
+    let mut offset = None;
+    if let Some(x) = Q::get_limit_clause(limit_of_offset) {
+        limit = Some(x.limit);
+        offset = x.offset;
     }
+    let q = Select {
+        distinct,
+        exprs,
+        from: model.to_string(),
+        joins,
+        condition,
+        order_by,
+        limit,
+        offset,
+        #[cfg(feature = "postgres-only")]
+        locking_clause,
+    };
 
-    if let Some(limit) = Q::get_limit_clause(limit) {
-        q = q.limit_clause(limit);
-    }
-
-    if distinct {
-        q = q.distinct();
-    }
-
-    #[cfg(feature = "postgres-only")]
-    if let Some(x) = locking_clause {
-        q = q.locking_clause(x);
-    }
-
-    let (query_string, bind_params) = q.build();
+    let (query_string, bind_params) = q.build(executor.dialect());
 
     executor.fetch_generic(query_string, bind_params).into()
 }
@@ -251,13 +189,21 @@ pub fn query<'exe, 'data, Q: QueryType<'exe>>(
 pub async fn insert_returning(
     executor: impl Executor<'_>,
     model: &str,
-    columns: &[&str],
-    values: &[Value<'_>],
-    returning: &[&str],
+    columns: Vec<String>,
+    values: Vec<Value<'static>>,
+    returning: Vec<String>,
 ) -> Result<Row, Error> {
-    generic_insert(executor, model, columns, values, Some(returning))
-        .one()
-        .await
+    let q = Insert {
+        table: model.to_string(),
+        columns,
+        row_values: vec![values],
+        on_conflict: OnConflict::ABORT,
+        returning: Some(returning),
+    };
+
+    let (query_string, bind_params) = q.build(executor.dialect());
+
+    executor.fetch_one(query_string, bind_params).await
 }
 
 /// Inserts a single row.
@@ -270,30 +216,20 @@ pub async fn insert_returning(
 pub async fn insert(
     executor: impl Executor<'_>,
     model: &str,
-    columns: &[&str],
-    values: &[Value<'_>],
+    columns: Vec<String>,
+    values: Vec<Value<'static>>,
 ) -> Result<(), Error> {
-    generic_insert(executor, model, columns, values, None)
-        .nothing()
-        .await
-}
+    let q = Insert {
+        table: model.to_string(),
+        columns,
+        row_values: vec![values],
+        on_conflict: OnConflict::ABORT,
+        returning: None,
+    };
 
-/// Generic implementation of:
-/// - [`Database::insert`]
-/// - [`Database::insert_returning`]
-pub(crate) fn generic_insert<'exe>(
-    executor: impl Executor<'exe>,
-    model: &str,
-    columns: &[&str],
-    values: &[Value<'_>],
-    returning: Option<&[&str]>,
-) -> FetchGeneric<'exe> {
-    let values = &[values];
-    let q = executor.dialect().insert(model, columns, values, returning);
+    let (query_string, bind_params) = q.build(executor.dialect());
 
-    let (query_string, bind_params) = q.build();
-
-    executor.fetch_generic(query_string, bind_params)
+    executor.fetch_nothing(query_string, bind_params).await
 }
 
 /// This method is used to bulk insert rows.
@@ -308,15 +244,20 @@ pub(crate) fn generic_insert<'exe>(
 pub async fn insert_bulk(
     executor: impl Executor<'_>,
     model: &str,
-    columns: &[&str],
-    rows: &[&[Value<'_>]],
+    columns: Vec<String>,
+    rows: Vec<Vec<Value<'static>>>,
 ) -> Result<(), Error> {
     let mut tr = executor.ensure_transaction().await?;
 
     for chunk in rows.chunks(25) {
-        let mut insert = tr.dialect().insert(model, columns, chunk, None);
-        insert = insert.rollback_transaction();
-        let (insert_query, insert_params) = insert.build();
+        let q = Insert {
+            table: model.to_string(),
+            columns: columns.clone(),
+            row_values: chunk.to_vec(),
+            on_conflict: OnConflict::ABORT,
+            returning: None,
+        };
+        let (insert_query, insert_params) = q.build(tr.dialect());
 
         tr.fetch_nothing(insert_query, insert_params).await?;
     }
@@ -343,17 +284,22 @@ pub async fn insert_bulk(
 pub async fn insert_bulk_returning(
     executor: impl Executor<'_>,
     model: &str,
-    columns: &[&str],
-    rows: &[&[Value<'_>]],
-    returning: &[&str],
+    columns: Vec<String>,
+    rows: Vec<Vec<Value<'static>>>,
+    returning: Vec<String>,
 ) -> Result<Vec<Row>, Error> {
     let mut tr = executor.ensure_transaction().await?;
 
     let mut inserted = Vec::with_capacity(rows.len());
     for chunk in rows.chunks(25) {
-        let mut insert = tr.dialect().insert(model, columns, chunk, Some(returning));
-        insert = insert.rollback_transaction();
-        let (insert_query, insert_params) = insert.build();
+        let q = Insert {
+            table: model.to_string(),
+            columns: columns.clone(),
+            row_values: chunk.to_vec(),
+            on_conflict: OnConflict::ABORT,
+            returning: Some(returning.clone()),
+        };
+        let (insert_query, insert_params) = q.build(tr.dialect());
 
         inserted.extend(tr.fetch_all(insert_query, insert_params).await?);
     }
@@ -378,23 +324,19 @@ pub async fn insert_bulk_returning(
 ///
 /// **Returns** the rows affected of the delete statement. Note that this also includes
 /// relations, etc.
-pub async fn delete<'post_build>(
+pub async fn delete(
     executor: impl Executor<'_>,
     model: &str,
-    joins: Option<Joins<'_>>,
-    condition: Option<&conditional::Condition<'post_build>>,
+    joins: Option<Joins>,
+    condition: Option<conditional::Condition<'static>>,
 ) -> Result<u64, Error> {
-    let join_tables = dialect_join_tables(executor.dialect(), joins.map_or(&[], |j| j.tables));
+    let q = Delete {
+        table: model.to_string(),
+        joins,
+        condition,
+    };
 
-    let mut q = executor.dialect().delete(model);
-    if let Some(joins) = joins {
-        q = q.join_tables(joins.primary_key, &join_tables);
-    }
-    if let Some(condition) = condition {
-        q = q.where_clause(condition);
-    }
-
-    let (query_string, bind_params) = q.build();
+    let (query_string, bind_params) = q.build(executor.dialect());
 
     executor
         .fetch_affected_rows(query_string, bind_params)
@@ -417,27 +359,19 @@ pub async fn delete<'post_build>(
 pub async fn update<'post_build>(
     executor: impl Executor<'_>,
     model: &str,
-    updates: &[(&str, Value<'post_build>)],
-    joins: Option<Joins<'_>>,
-    condition: Option<&conditional::Condition<'post_build>>,
+    updates: Vec<(String, Value<'static>)>,
+    joins: Option<Joins>,
+    condition: Option<conditional::Condition<'static>>,
 ) -> Result<u64, Error> {
-    let join_tables = dialect_join_tables(executor.dialect(), joins.map_or(&[], |j| j.tables));
+    let q = Update {
+        table: model.to_string(),
+        on_conflict: OnConflict::ABORT,
+        updates,
+        condition,
+        joins,
+    };
 
-    let mut stmt = executor.dialect().update(model);
-
-    for (column, value) in updates {
-        stmt = stmt.add_update(column, *value);
-    }
-
-    if let Some(joins) = joins {
-        stmt = stmt.join_tables(joins.primary_key, &join_tables);
-    }
-
-    if let Some(cond) = condition {
-        stmt = stmt.where_clause(cond);
-    }
-
-    let (query_string, bind_params) = stmt.build()?;
+    let (query_string, bind_params) = q.build(executor.dialect())?;
 
     executor
         .fetch_affected_rows(query_string, bind_params)

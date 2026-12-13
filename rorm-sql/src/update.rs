@@ -7,7 +7,6 @@ use crate::db_specific::postgres;
 #[cfg(feature = "sqlite")]
 use crate::db_specific::sqlite;
 use crate::error::Error;
-use crate::join_table::JoinTableImpl;
 use crate::join_table::JoinedTarget;
 use crate::join_table::Joins;
 use crate::value::NullType;
@@ -15,183 +14,43 @@ use crate::DBImpl;
 use crate::OnConflict;
 use crate::Value;
 
-/**
-Trait representing a update builder.
-*/
-pub trait Update<'until_build, 'post_build> {
-    /**
-    Turns on ROLLBACK mode.
-
-    Only useful in case of an active transaction.
-
-    If the insert fails, the complete transaction will be rolled back.
-    The default case is to just stop the transaction, but not rollback any
-    prior successful executed queries.
-     */
-    fn rollback_transaction(self) -> Self;
-
-    /**
-    Adds a [Condition] to the update query.
-     */
-    fn where_clause(self, condition: &'until_build Condition<'post_build>) -> Self;
-
-    /**
-    Add an update
-
-    **Parameter**:
-    - `column_name`: The column name to set the value to.
-    - `column_value`: The value to set the column to.
-     */
-    fn add_update(self, column_name: &'until_build str, column_value: Value<'post_build>) -> Self;
-
-    /**
-    Adds tables to join to the update query.
-
-    The tables' join conditions and the [`where_clause`](Update::where_clause)
-    reference the target table by its plain name, like in [`Select`](crate::select::Select).
-    The updated columns are always the target table's.
-
-    Calling this method with an empty slice is the same as not calling it at all.
-
-    If every join is a [`JoinType::Join`](crate::join_table::JoinType::Join) (INNER),
-    the joins are rendered in the "comma form":
-    - Postgres: `UPDATE "<t>" SET … FROM "<j1>" AS <a1>, … WHERE (<jc1> AND … AND (<cond>));`
-    - SQLite: `UPDATE OR ABORT "<t>" SET … FROM "<j1>" AS <a1>, … WHERE (<jc1> AND … AND (<cond>));`
-
-    Otherwise, they are rendered in the "self-join form":
-    The target table gets an alias, a copy of it under its plain name is joined
-    like in [`Select`](crate::select::Select) and correlated to the target by `primary_key`:
-    - Postgres: `UPDATE "<t>" AS "<alias>" SET … FROM "<t>" <type1> "<j1>" AS <a1> ON <jc1> … WHERE "<alias>"."<pk>" = "<t>"."<pk>" AND (<cond>);`
-    - SQLite: `UPDATE OR ABORT "<t>" AS "<alias>" SET … FROM "<t>" <type1> "<j1>" AS <a1> ON <jc1> … WHERE "<alias>"."<pk>" = "<t>"."<pk>" AND (<cond>);`
-
-    The `primary_key` is only rendered in the self-join form.
-    Because of the correlation, rows whose copy of the target is `NULL` are dropped.
-    So relative to the target, a `RIGHT JOIN` behaves like an INNER `JOIN`
-    and a `FULL JOIN` like a `LEFT JOIN`.
-
-    The target's alias is the first of `__target`, `__target_1`, `__target_2`, …
-    which collides neither with a join alias nor with the target table's name, ignoring ASCII case.
-
-    Bind parameters are numbered and ordered as they appear in the text:
-    first the updated values, then the join conditions, then the `where_clause`.
-
-    **Parameter**:
-    - `primary_key`: Name of the target table's primary key column
-    - `joins`: Tables to join
-    */
-    fn join_tables(
-        self,
-        primary_key: &'until_build str,
-        joins: &'until_build [JoinTableImpl<'until_build, 'post_build>],
-    ) -> Self;
-
-    /**
-    Builds the given statement.
-
-    The query_string as well a list of values to bind are returned.
-
-    This function returns an error, if no update statements are given previously.
-     */
-    fn build(self) -> Result<(String, Vec<Value<'post_build>>), Error>;
-}
-
-/**
-Implementation of SQLs UPDATE statement.
- */
+/// AST of an `UPDATE` statement
 #[derive(Debug)]
-pub struct UpdateData<'until_build, 'post_build> {
-    pub(crate) model: &'until_build str,
-    pub(crate) on_conflict: OnConflict,
-    pub(crate) updates: Vec<(&'until_build str, Value<'post_build>)>,
-    pub(crate) where_clause: Option<&'until_build Condition<'post_build>>,
-    /// `None` if `join_tables` wasn't called or was called with an empty slice
-    pub(crate) joins: Option<Joins<'until_build, 'post_build>>,
-    pub(crate) lookup: Vec<Value<'post_build>>,
+pub struct Update {
+    /// Table name
+    pub table: String,
+
+    /// What to do if the updated rows conflict with other rows?
+    pub on_conflict: OnConflict,
+
+    /// Column names and values to set for each column
+    pub updates: Vec<(String, Value<'static>)>,
+
+    /// Condition which rows to update
+    ///
+    /// `None` will update all rows.
+    pub condition: Option<Condition<'static>>,
+
+    /// Table joins used in `condition`
+    pub joins: Option<Joins>,
 }
 
-/**
-Implementation of the [Update] trait for the different implementations.
-
-Should only be constructed via [DBImpl::update].
- */
-#[derive(Debug)]
-pub enum UpdateImpl<'until_build, 'post_build> {
-    /**
-    SQLite representation of the UPDATE operation.
-     */
-    #[cfg(feature = "sqlite")]
-    SQLite(UpdateData<'until_build, 'post_build>),
-    /**
-    Postgres representation of the UPDATE operation.
-     */
-    #[cfg(feature = "postgres")]
-    Postgres(UpdateData<'until_build, 'post_build>),
-}
-
-impl<'until_build, 'post_build> Update<'until_build, 'post_build>
-    for UpdateImpl<'until_build, 'post_build>
-{
-    fn rollback_transaction(mut self) -> Self {
-        match self {
+impl Update {
+    /// Constructs the sql string for `dialect`
+    pub fn build(self, dialect: DBImpl) -> Result<(String, Vec<Value<'static>>), Error> {
+        let mut lookup = Vec::new();
+        match dialect {
             #[cfg(feature = "sqlite")]
-            UpdateImpl::SQLite(ref mut d) => d.on_conflict = OnConflict::ROLLBACK,
-            #[cfg(feature = "postgres")]
-            UpdateImpl::Postgres(ref mut d) => d.on_conflict = OnConflict::ROLLBACK,
-        };
-        self
-    }
-
-    fn where_clause(mut self, condition: &'until_build Condition<'post_build>) -> Self {
-        match self {
-            #[cfg(feature = "sqlite")]
-            UpdateImpl::SQLite(ref mut d) => d.where_clause = Some(condition),
-            #[cfg(feature = "postgres")]
-            UpdateImpl::Postgres(ref mut d) => d.where_clause = Some(condition),
-        };
-        self
-    }
-
-    fn add_update(
-        mut self,
-        column_name: &'until_build str,
-        column_value: Value<'post_build>,
-    ) -> Self {
-        match self {
-            #[cfg(feature = "sqlite")]
-            UpdateImpl::SQLite(ref mut d) => d.updates.push((column_name, column_value)),
-            #[cfg(feature = "postgres")]
-            UpdateImpl::Postgres(ref mut d) => d.updates.push((column_name, column_value)),
-        };
-        self
-    }
-
-    fn join_tables(
-        mut self,
-        primary_key: &'until_build str,
-        joins: &'until_build [JoinTableImpl<'until_build, 'post_build>],
-    ) -> Self {
-        match self {
-            #[cfg(feature = "sqlite")]
-            UpdateImpl::SQLite(ref mut d) => d.joins = Joins::new(primary_key, joins),
-            #[cfg(feature = "postgres")]
-            UpdateImpl::Postgres(ref mut d) => d.joins = Joins::new(primary_key, joins),
-        };
-        self
-    }
-
-    fn build(self) -> Result<(String, Vec<Value<'post_build>>), Error> {
-        match self {
-            #[cfg(feature = "sqlite")]
-            UpdateImpl::SQLite(mut d) => {
-                if d.updates.is_empty() {
+            DBImpl::SQLite => {
+                if self.updates.is_empty() {
                     return Err(Error::SQLBuildError(String::from(
                         "There must be at least one update in an UPDATE statement",
                     )));
                 }
-                let target = JoinedTarget::new(d.model, d.joins);
+                let target = JoinedTarget::new(self.table, self.joins);
                 let mut s = format!(
                     "UPDATE {}",
-                    match d.on_conflict {
+                    match self.on_conflict {
                         OnConflict::ABORT => "OR ABORT ",
                         OnConflict::ROLLBACK => "OR ROLLBACK ",
                     },
@@ -199,15 +58,15 @@ impl<'until_build, 'post_build> Update<'until_build, 'post_build>
                 target.write_target(&mut s);
                 write!(s, " SET ").unwrap();
 
-                let update_index = d.updates.len() - 1;
-                for (idx, (name, value)) in d.updates.into_iter().enumerate() {
+                let update_index = self.updates.len() - 1;
+                for (idx, (name, value)) in self.updates.into_iter().enumerate() {
                     if let Value::Choice(c) = value {
                         write!(s, "\"{name}\" = {}", sqlite::fmt(c)).unwrap();
                     } else if let Value::Null(NullType::Choice) = value {
                         write!(s, "\"{name}\" = NULL").unwrap();
                     } else {
                         write!(s, "\"{name}\" = ?").unwrap();
-                        d.lookup.push(value);
+                        lookup.push(value);
                     }
                     if idx != update_index {
                         write!(s, ", ").unwrap();
@@ -219,47 +78,42 @@ impl<'until_build, 'post_build> Update<'until_build, 'post_build>
                     target.write_tables_and_where(
                         &mut s,
                         DBImpl::SQLite,
-                        d.where_clause,
-                        &mut d.lookup,
+                        self.condition.as_ref(),
+                        &mut lookup,
                     );
                     write!(s, ";").unwrap();
-                    return Ok((s, d.lookup));
+                    return Ok((s, lookup));
                 }
 
-                if let Some(condition) = d.where_clause {
-                    write!(
-                        s,
-                        " WHERE {}",
-                        condition.build(DBImpl::SQLite, &mut d.lookup)
-                    )
-                    .unwrap();
+                if let Some(condition) = self.condition {
+                    write!(s, " WHERE {}", condition.build(DBImpl::SQLite, &mut lookup)).unwrap();
                 }
 
                 write!(s, ";").unwrap();
 
-                Ok((s, d.lookup))
+                Ok((s, lookup))
             }
             #[cfg(feature = "postgres")]
-            UpdateImpl::Postgres(mut d) => {
-                if d.updates.is_empty() {
+            DBImpl::Postgres => {
+                if self.updates.is_empty() {
                     return Err(Error::SQLBuildError(String::from(
                         "There must be at least one update in an UPDATE statement",
                     )));
                 }
-                let target = JoinedTarget::new(d.model, d.joins);
+                let target = JoinedTarget::new(self.table, self.joins);
                 let mut s = String::from("UPDATE ");
                 target.write_target(&mut s);
                 write!(s, " SET ").unwrap();
 
-                let update_index = d.updates.len() - 1;
-                for (idx, (name, value)) in d.updates.into_iter().enumerate() {
+                let update_index = self.updates.len() - 1;
+                for (idx, (name, value)) in self.updates.into_iter().enumerate() {
                     if let Value::Choice(c) = value {
                         write!(s, "\"{name}\" = {}", postgres::fmt(c)).unwrap();
                     } else if let Value::Null(NullType::Choice) = value {
                         write!(s, "\"{name}\" = NULL").unwrap();
                     } else {
-                        d.lookup.push(value);
-                        write!(s, "\"{name}\" = ${}", d.lookup.len()).unwrap();
+                        lookup.push(value);
+                        write!(s, "\"{name}\" = ${}", lookup.len()).unwrap();
                     }
                     if idx != update_index {
                         write!(s, ", ").unwrap();
@@ -271,25 +125,25 @@ impl<'until_build, 'post_build> Update<'until_build, 'post_build>
                     target.write_tables_and_where(
                         &mut s,
                         DBImpl::Postgres,
-                        d.where_clause,
-                        &mut d.lookup,
+                        self.condition.as_ref(),
+                        &mut lookup,
                     );
                     write!(s, ";").unwrap();
-                    return Ok((s, d.lookup));
+                    return Ok((s, lookup));
                 }
 
-                if let Some(condition) = d.where_clause {
+                if let Some(condition) = self.condition {
                     write!(
                         s,
                         " WHERE {}",
-                        condition.build(DBImpl::Postgres, &mut d.lookup)
+                        condition.build(DBImpl::Postgres, &mut lookup)
                     )
                     .unwrap();
                 }
 
                 write!(s, ";").unwrap();
 
-                Ok((s, d.lookup))
+                Ok((s, lookup))
             }
         }
     }
@@ -298,16 +152,16 @@ impl<'until_build, 'post_build> Update<'until_build, 'post_build>
 #[cfg(test)]
 mod test {
     use crate::conditional::Condition;
-    use crate::join_table::JoinTableData;
+    #[cfg(feature = "sqlite")]
+    use crate::join_table::Join;
     #[cfg(feature = "sqlite")]
     use crate::join_table::JoinType;
+    use crate::join_table::Joins;
+    use crate::on_conflict::OnConflict;
     use crate::test_util::column;
     use crate::test_util::cross_join;
     use crate::test_util::equals;
     use crate::test_util::inner_and_left_joins;
-    #[cfg(feature = "sqlite")]
-    use crate::test_util::join;
-    use crate::test_util::join_tables;
     use crate::test_util::left_join_editor;
     use crate::test_util::left_join_editor_as;
     use crate::test_util::right_and_full_joins;
@@ -317,38 +171,78 @@ mod test {
     use crate::value::Value;
     use crate::DBImpl;
 
+    macro_rules! assert_build_eq {
+        ($dialect:expr, $left:expr, $right:expr $(, $($tt:tt)*)?) => {
+            assert_eq!(
+                Update::build($left, $dialect).unwrap(),
+                Update::build($right, $dialect).unwrap()
+                $(, $($tt)*)?
+            )
+        };
+    }
+
     fn empty_joins_are_no_joins(dialect: DBImpl) {
         let condition = equals(column("post", "id"), value(Value::I64(1)));
-        let update = || {
-            dialect
-                .update("post")
-                .add_update("title", Value::String("new"))
-        };
 
-        assert_eq!(
-            update().join_tables("id", &[]).build().unwrap(),
-            update().build().unwrap(),
+        assert_build_eq!(
+            dialect,
+            Update {
+                table: "post".to_string(),
+                on_conflict: OnConflict::ABORT,
+                updates: vec![("title".to_string(), Value::String("new"))],
+                condition: None,
+                joins: Some(Joins {
+                    primary_key: "id".to_string(),
+                    tables: vec![]
+                }),
+            },
+            Update {
+                table: "post".to_string(),
+                on_conflict: OnConflict::ABORT,
+                updates: vec![("title".to_string(), Value::String("new"))],
+                condition: None,
+                joins: None,
+            },
         );
-        assert_eq!(
-            update()
-                .join_tables("id", &[])
-                .where_clause(&condition)
-                .build()
-                .unwrap(),
-            update().where_clause(&condition).build().unwrap(),
+        assert_build_eq!(
+            dialect,
+            Update {
+                table: "post".to_string(),
+                on_conflict: OnConflict::ABORT,
+                updates: vec![("title".to_string(), Value::String("new"))],
+                condition: Some(condition.clone()),
+                joins: Some(Joins {
+                    primary_key: "id".to_string(),
+                    tables: vec![]
+                }),
+            },
+            Update {
+                table: "post".to_string(),
+                on_conflict: OnConflict::ABORT,
+                updates: vec![("title".to_string(), Value::String("new"))],
+                condition: Some(condition.clone()),
+                joins: None,
+            },
         );
-        assert_eq!(
-            update()
-                .rollback_transaction()
-                .join_tables("id", &[])
-                .where_clause(&condition)
-                .build()
-                .unwrap(),
-            update()
-                .rollback_transaction()
-                .where_clause(&condition)
-                .build()
-                .unwrap(),
+        assert_build_eq!(
+            dialect,
+            Update {
+                table: "post".to_string(),
+                on_conflict: OnConflict::ROLLBACK,
+                updates: vec![("title".to_string(), Value::String("new"))],
+                condition: Some(condition.clone()),
+                joins: Some(Joins {
+                    primary_key: "id".to_string(),
+                    tables: vec![]
+                }),
+            },
+            Update {
+                table: "post".to_string(),
+                on_conflict: OnConflict::ROLLBACK,
+                updates: vec![("title".to_string(), Value::String("new"))],
+                condition: Some(condition.clone()),
+                joins: None,
+            },
         );
     }
 
@@ -365,21 +259,24 @@ mod test {
     }
 
     /// Builds `UPDATE <table> SET "title" = 'new'` joining `joins` with primary key `id`
-    fn update<'a, 'post_query>(
+    fn update(
         dialect: DBImpl,
-        table_name: &'a str,
-        joins: &'a [JoinTableData<'a, 'post_query>],
-        where_clause: Option<&'a Condition<'post_query>>,
-    ) -> (String, Vec<Value<'post_query>>) {
-        let joins = join_tables(dialect, joins);
-        let mut update = dialect
-            .update(table_name)
-            .add_update("title", Value::String("new"))
-            .join_tables("id", &joins);
-        if let Some(where_clause) = where_clause {
-            update = update.where_clause(where_clause);
+        table_name: &str,
+        joins: &[Join],
+        condition: Option<&Condition<'static>>,
+    ) -> (String, Vec<Value<'static>>) {
+        Update {
+            table: table_name.to_string(),
+            on_conflict: OnConflict::ABORT,
+            joins: Some(Joins {
+                primary_key: "id".to_string(),
+                tables: joins.to_vec(),
+            }),
+            condition: condition.cloned(),
+            updates: vec![("title".to_string(), Value::String("new"))],
         }
-        update.build().unwrap()
+        .build(dialect)
+        .unwrap()
     }
 
     #[test]
@@ -566,40 +463,43 @@ mod test {
     #[cfg(feature = "sqlite")]
     #[test]
     fn joins_keep_rollback_sqlite() {
-        let joins = [join(
-            JoinType::Join,
-            "thread",
-            "a",
-            equals(column("a", "id"), column("post", "thread")),
-        )];
-        let joins = join_tables(DBImpl::SQLite, &joins);
-
         assert_eq!(
-            DBImpl::SQLite
-                .update("post")
-                .rollback_transaction()
-                .add_update("title", Value::String("new"))
-                .join_tables("id", &joins)
-                .build()
-                .unwrap(),
-            (
-                r#"UPDATE OR ROLLBACK "post" SET "title" = ? FROM "thread" AS a WHERE (("a".id = "post".thread));"#
-                    .to_string(),
-                vec![Value::String("new")]
-            ),
+            Update {
+                table: "post".to_string(),
+                on_conflict: OnConflict::ROLLBACK,
+                updates: vec![("title".to_string(), Value::String("new"))],
+                condition: None,
+                joins: Some(Joins {
+                    primary_key: "id".to_string(),
+                    tables: vec![Join {
+                        join_type: JoinType::Join,
+                        table: "thread".to_string(),
+                        alias: "a".to_string(),
+                        condition: equals(column("a", "id"), column("post", "thread")),
+                    }]
+                }),
+            }
+            .build(DBImpl::SQLite)
+            .unwrap()
+            .0,
+            r#"UPDATE OR ROLLBACK "post" SET "title" = ? FROM "thread" AS a WHERE (("a".id = "post".thread));"#,
         );
 
         let (joins, _) = left_join_editor();
-        let joins = join_tables(DBImpl::SQLite, &joins);
         assert_eq!(
-            DBImpl::SQLite
-                .update("post")
-                .rollback_transaction()
-                .add_update("title", Value::String("new"))
-                .join_tables("id", &joins)
-                .build()
-                .unwrap()
-                .0,
+            Update {
+                table: "post".to_string(),
+                on_conflict: OnConflict::ROLLBACK,
+                updates: vec![("title".to_string(), Value::String("new"))],
+                condition: None,
+                joins: Some(Joins {
+                    primary_key: "id".to_string(),
+                    tables: joins
+                }),
+            }
+            .build(DBImpl::SQLite)
+            .unwrap()
+            .0,
             r#"UPDATE OR ROLLBACK "post" AS "__target" SET "title" = ? FROM "post" LEFT JOIN "user" AS a ON ("a".id = "post".editor) WHERE "__target"."id" = "post"."id";"#,
         );
     }

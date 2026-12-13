@@ -1,10 +1,15 @@
-use rorm_sql::limit_clause::LimitClause;
-
 use crate::executor::FetchAll;
 use crate::executor::FetchGeneric;
 use crate::executor::FetchOne;
 use crate::executor::FetchOptional;
 use crate::executor::FetchStream;
+
+pub struct LimitClause {
+    pub limit: u64,
+    pub offset: Option<Offset>,
+}
+
+pub type Offset = u64;
 
 /// Defines how [`query`](crate::database::query) returns its resulting rows.
 ///
@@ -21,8 +26,6 @@ pub trait QueryType<'exe>: From<FetchGeneric<'exe>> {
     #[doc(hidden)]
     fn get_limit_clause(input: Option<Self::LimitOrOffset>) -> Option<LimitClause>;
 }
-
-type Offset = u64;
 
 impl<'exe> QueryType<'exe> for FetchStream<'exe> {
     type LimitOrOffset = LimitClause;

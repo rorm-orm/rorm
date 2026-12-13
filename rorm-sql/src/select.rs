@@ -2,36 +2,66 @@ use std::fmt::Write;
 
 use crate::conditional::BuildCondition;
 use crate::conditional::Condition;
-use crate::join_table::JoinTable;
-use crate::join_table::JoinTableImpl;
-use crate::limit_clause::LimitClause;
-use crate::ordering::OrderByEntry;
-use crate::ordering::Ordering;
-use crate::select_column::SelectColumn;
-use crate::select_column::SelectColumnImpl;
+use crate::join_table::Join;
+use crate::select_column::SelectExpr;
 use crate::DBImpl;
 use crate::Value;
 
-/// Select builder
-///
-/// Can be constructed via [`DBImpl::select`]
+/// AST of a `SELECT` statement
 #[derive(Debug)]
-pub struct Select<'until_build, 'post_query> {
-    // Set on construction
-    pub(crate) db_impl: DBImpl,
-    pub(crate) resulting_columns: &'until_build [SelectColumnImpl<'until_build>],
-    pub(crate) from_clause: &'until_build str,
-    pub(crate) join_tables: &'until_build [JoinTableImpl<'until_build, 'post_query>],
-    pub(crate) order_by_clause: &'until_build [OrderByEntry<'until_build>],
+pub struct Select {
+    /// Deduplicates rows
+    pub distinct: bool,
 
-    // Set by builder
-    pub(crate) where_clause: Option<&'until_build Condition<'post_query>>,
-    pub(crate) distinct: bool,
-    pub(crate) limit: Option<u64>,
-    pub(crate) offset: Option<u64>,
+    /// What to select
+    pub exprs: Vec<SelectExpr>,
+
+    /// Table name to select from
+    pub from: String,
+
+    /// Table joins
+    pub joins: Vec<Join>,
+
+    /// Condition which rows to select
+    pub condition: Option<Condition<'static>>,
+
+    /// Columns by which to order the select rows
+    pub order_by: Vec<OrderBy>,
+
+    /// Limits the number of to select
+    pub limit: Option<u64>,
+
+    /// Skips the first `n` rows
+    pub offset: Option<u64>,
 
     #[cfg(feature = "postgres-only")]
-    pub(crate) locking_clause: Option<LockingClause>,
+    pub locking_clause: Option<LockingClause>,
+}
+
+/**
+Representation of an entry in a ORDER BY expression
+*/
+#[derive(Debug, Clone)]
+pub struct OrderBy {
+    /// Ordering to apply
+    pub ordering: Ordering,
+
+    /// Optional table name
+    pub table: Option<String>,
+
+    /// Column to apply the ordering to
+    pub column: String,
+}
+
+/**
+All supported orderings
+ */
+#[derive(Debug, Copy, Clone)]
+pub enum Ordering {
+    /// Ascending ordering
+    Asc,
+    /// Descending ordering
+    Desc,
 }
 
 /// A `SELECT` statement's locking clause
@@ -72,75 +102,47 @@ pub enum LockAcquire {
     SkipLocked,
 }
 
-impl<'until_build, 'post_build> Select<'until_build, 'post_build> {
-    /// Set a limit to the resulting rows.
-    pub fn limit_clause(mut self, limit: LimitClause) -> Self {
-        self.limit = Some(limit.limit);
-        self.offset = limit.offset;
-        self
-    }
-
-    /// Only retrieve distinct rows.
-    pub fn distinct(mut self) -> Self {
-        self.distinct = true;
-        self
-    }
-
-    /// Set a where clause to the query.
-    pub fn where_clause(mut self, where_clause: &'until_build Condition<'post_build>) -> Self {
-        self.where_clause = Some(where_clause);
-        self
-    }
-
-    /// Set a lock on the resulting rows
-    #[cfg(feature = "postgres-only")]
-    pub fn locking_clause(mut self, locking: LockingClause) -> Self {
-        self.locking_clause = Some(locking);
-        self
-    }
-
-    /// Build the select query
-    pub fn build(self) -> (String, Vec<Value<'post_build>>) {
+impl Select {
+    /// Constructs the sql string for `dialect`
+    pub fn build(self, dialect: DBImpl) -> (String, Vec<Value<'static>>) {
         let mut sql;
         let mut values = Vec::new();
 
-        match self.db_impl {
+        match dialect {
             #[cfg(feature = "sqlite")]
             DBImpl::SQLite => {
                 sql = format!("SELECT{} ", if self.distinct { " DISTINCT" } else { "" });
 
-                let column_len = self.resulting_columns.len();
-                for (idx, column) in self.resulting_columns.iter().enumerate() {
-                    column.build(&mut sql);
+                for (idx, column) in self.exprs.iter().enumerate() {
+                    column.build(dialect, &mut sql);
 
-                    if idx != column_len - 1 {
+                    if idx != self.exprs.len() - 1 {
                         write!(sql, ", ").unwrap();
                     }
                 }
 
-                write!(sql, " FROM \"{}\"", self.from_clause).unwrap();
+                write!(sql, " FROM \"{}\"", self.from).unwrap();
 
-                for x in self.join_tables {
+                for x in self.joins {
                     write!(sql, " ").unwrap();
-                    x.build(&mut sql, &mut values);
+                    x.build(dialect, &mut sql, &mut values);
                 }
 
-                if let Some(c) = self.where_clause {
+                if let Some(c) = self.condition {
                     write!(sql, " WHERE {}", c.build(DBImpl::SQLite, &mut values)).unwrap()
                 };
 
-                if !self.order_by_clause.is_empty() {
+                if !self.order_by.is_empty() {
                     write!(sql, " ORDER BY ").unwrap();
 
-                    let order_by_len = self.order_by_clause.len();
-                    for (idx, entry) in self.order_by_clause.iter().enumerate() {
-                        if let Some(table_name) = entry.table_name {
+                    for (idx, entry) in self.order_by.iter().enumerate() {
+                        if let Some(table_name) = &entry.table {
                             write!(sql, "\"{table_name}\".").unwrap();
                         };
                         write!(
                             sql,
                             "{}{}",
-                            entry.column_name,
+                            entry.column,
                             match entry.ordering {
                                 Ordering::Asc => "",
                                 Ordering::Desc => " DESC",
@@ -148,7 +150,7 @@ impl<'until_build, 'post_build> Select<'until_build, 'post_build> {
                         )
                         .unwrap();
 
-                        if idx != order_by_len - 1 {
+                        if idx != self.order_by.len() - 1 {
                             write!(sql, ", ").unwrap();
                         }
                     }
@@ -167,38 +169,36 @@ impl<'until_build, 'post_build> Select<'until_build, 'post_build> {
             DBImpl::Postgres => {
                 sql = format!("SELECT{} ", if self.distinct { " DISTINCT" } else { "" });
 
-                let column_len = self.resulting_columns.len();
-                for (idx, column) in self.resulting_columns.iter().enumerate() {
-                    column.build(&mut sql);
+                for (idx, column) in self.exprs.iter().enumerate() {
+                    column.build(dialect, &mut sql);
 
-                    if idx != column_len - 1 {
+                    if idx != self.exprs.len() - 1 {
                         write!(sql, ", ").unwrap();
                     }
                 }
 
-                write!(sql, " FROM \"{}\"", self.from_clause).unwrap();
+                write!(sql, " FROM \"{}\"", self.from).unwrap();
 
-                for x in self.join_tables {
+                for x in self.joins {
                     write!(sql, " ").unwrap();
-                    x.build(&mut sql, &mut values);
+                    x.build(dialect, &mut sql, &mut values);
                 }
 
-                if let Some(c) = self.where_clause {
+                if let Some(c) = self.condition {
                     write!(sql, " WHERE {}", c.build(DBImpl::Postgres, &mut values)).unwrap()
                 };
 
-                if !self.order_by_clause.is_empty() {
+                if !self.order_by.is_empty() {
                     write!(sql, " ORDER BY ").unwrap();
 
-                    let order_by_len = self.order_by_clause.len();
-                    for (idx, entry) in self.order_by_clause.iter().enumerate() {
-                        if let Some(table_name) = entry.table_name {
+                    for (idx, entry) in self.order_by.iter().enumerate() {
+                        if let Some(table_name) = &entry.table {
                             write!(sql, "\"{table_name}\".").unwrap();
                         };
                         write!(
                             sql,
                             "\"{}\"{}",
-                            entry.column_name,
+                            entry.column,
                             match entry.ordering {
                                 Ordering::Asc => "",
                                 Ordering::Desc => " DESC",
@@ -206,7 +206,7 @@ impl<'until_build, 'post_build> Select<'until_build, 'post_build> {
                         )
                         .unwrap();
 
-                        if idx != order_by_len - 1 {
+                        if idx != self.order_by.len() - 1 {
                             write!(sql, ", ").unwrap();
                         }
                     }
