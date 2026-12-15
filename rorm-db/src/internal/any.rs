@@ -9,6 +9,7 @@ use std::pin::Pin;
 use std::task::ready;
 use std::task::Context;
 use std::task::Poll;
+use std::time::Duration;
 
 use futures_core::Stream;
 use rorm_declaration::config::DatabaseDriver;
@@ -17,6 +18,7 @@ use sqlx::postgres;
 use sqlx::query::Query;
 #[cfg(feature = "sqlite")]
 use sqlx::sqlite;
+use sqlx::ConnectOptions;
 use sqlx::Executor;
 use sqlx::Pool;
 #[cfg(feature = "postgres")]
@@ -25,6 +27,7 @@ use sqlx::SqlStr;
 #[cfg(feature = "sqlite")]
 use sqlx::Sqlite;
 use sqlx::Transaction;
+use tracing::log::LevelFilter;
 use tracing::Span;
 
 use crate::futures_util::BoxFuture;
@@ -67,7 +70,8 @@ impl AnyPool {
                 }
                 let connect_options = sqlite::SqliteConnectOptions::new()
                     .create_if_missing(true)
-                    .filename(filename);
+                    .filename(filename)
+                    .log_slow_statements(LevelFilter::Off, Duration::MAX);
                 AnyPool::Sqlite(
                     sqlite::SqlitePoolOptions::new()
                         .min_connections(configuration.min_connections)
@@ -94,7 +98,8 @@ impl AnyPool {
                     .port(*port)
                     .username(user.as_str())
                     .password(password.as_str())
-                    .database(name.as_str());
+                    .database(name.as_str())
+                    .log_slow_statements(LevelFilter::Off, Duration::MAX);
                 AnyPool::Postgres(
                     postgres::PgPoolOptions::new()
                         .min_connections(configuration.min_connections)

@@ -1,3 +1,7 @@
+# 0.14.2
+
+- Really removed "slow statement" warnings
+
 # 0.14.1
 
 - Replaced `!` with `Infallible`
