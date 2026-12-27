@@ -72,19 +72,6 @@ This enum represents a value
 pub enum Value<'a> {
     /// null representation
     Null(NullType),
-    /// Representation of an identifier, e.g. a column.
-    /// This variant will not be escaped, so do not
-    /// pass unchecked data to it.
-    #[deprecated(note = "Is this still used?")]
-    Ident(&'a str),
-    /// Representation of a column name with
-    /// an optional table name
-    Column {
-        /// Name of the table
-        table_name: Option<&'a str>,
-        /// Name of the column
-        column_name: &'a str,
-    },
     /// Representation of choices
     Choice(&'a str),
     /// String representation

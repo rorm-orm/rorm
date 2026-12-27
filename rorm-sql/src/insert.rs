@@ -84,8 +84,6 @@ impl Insert {
                     write!(s, "(").unwrap();
                     for (idx_2, y) in x.iter().enumerate() {
                         match y {
-                            #[allow(deprecated)]
-                            Value::Ident(st) => write!(s, "\"{}\"", *st).unwrap(),
                             Value::Choice(c) => write!(s, "{}", sqlite::fmt(c)).unwrap(),
                             Value::Null(NullType::Choice) => write!(s, "NULL").unwrap(),
                             _ => {
@@ -153,8 +151,6 @@ impl Insert {
                     write!(s, "(").unwrap();
                     for (idx_2, y) in x.iter().enumerate() {
                         match y {
-                            #[allow(deprecated)]
-                            Value::Ident(st) => write!(s, "\"{}\"", *st).unwrap(),
                             Value::Choice(c) => write!(s, "{}", postgres::fmt(c)).unwrap(),
                             Value::Null(NullType::Choice) => write!(s, "NULL").unwrap(),
                             _ => {

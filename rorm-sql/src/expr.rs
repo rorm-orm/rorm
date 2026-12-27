@@ -13,6 +13,14 @@ use crate::DBImpl;
 ///  Any expression
 #[derive(Debug, PartialEq, Clone)]
 pub enum Expr<'a> {
+    /// Representation of a column name with
+    /// an optional table name
+    Column {
+        /// Name of the table
+        table_name: Option<&'a str>,
+        /// Name of the column
+        column_name: &'a str,
+    },
     /// Representation of a value.
     Value(Value<'a>),
     /// Representation of a unary condition.
@@ -278,6 +286,25 @@ impl<'a> BuildCondition<'a> for Expr<'a> {
         lookup: &mut Vec<Value<'a>>,
     ) -> Result<(), Error> {
         match self {
+            Expr::Column {
+                table_name,
+                column_name,
+            } => match dialect {
+                #[cfg(feature = "sqlite")]
+                DBImpl::SQLite => {
+                    if let Some(table_name) = table_name {
+                        write!(writer, "\"{table_name}\".")?;
+                    }
+                    write!(writer, "{column_name}")
+                }
+                #[cfg(feature = "postgres")]
+                DBImpl::Postgres => {
+                    if let Some(table_name) = table_name {
+                        write!(writer, "\"{table_name}\".")?;
+                    }
+                    write!(writer, "{column_name}")
+                }
+            },
             Expr::Conjunction(conditions) | Expr::Disjunction(conditions) => {
                 let keyword = match self {
                     Expr::Conjunction(_) => "AND ",
@@ -302,27 +329,6 @@ impl<'a> BuildCondition<'a> for Expr<'a> {
             Expr::Binary(binary) => binary.build_to_writer(writer, dialect, lookup),
             Expr::Ternary(ternary) => ternary.build_to_writer(writer, dialect, lookup),
             Expr::Value(value) => match value {
-                #[allow(deprecated)]
-                Value::Ident(string) => write!(writer, "{string}"),
-                Value::Column {
-                    table_name,
-                    column_name,
-                } => match dialect {
-                    #[cfg(feature = "sqlite")]
-                    DBImpl::SQLite => {
-                        if let Some(table_name) = table_name {
-                            write!(writer, "\"{table_name}\".")?;
-                        }
-                        write!(writer, "{column_name}")
-                    }
-                    #[cfg(feature = "postgres")]
-                    DBImpl::Postgres => {
-                        if let Some(table_name) = table_name {
-                            write!(writer, "\"{table_name}\".")?;
-                        }
-                        write!(writer, "{column_name}")
-                    }
-                },
                 Value::Choice(c) => match dialect {
                     #[cfg(feature = "sqlite")]
                     DBImpl::SQLite => write!(writer, "{}", sqlite::fmt(c)),
@@ -370,7 +376,7 @@ impl<'a> BuildCondition<'a> for Expr<'a> {
 ///         BinaryExpr {
 ///             operator: BinaryOperator::Equals,
 ///             values: Box::new([
-///                 Expr::Value(Value::Ident("id")),
+///                 Expr::Column { column_name: "id", table_name: None },
 ///                 Expr::Value(Value::I64(23)),
 ///             ])
 ///         }
@@ -379,7 +385,7 @@ impl<'a> BuildCondition<'a> for Expr<'a> {
 ///         BinaryExpr {
 ///             operator: BinaryOperator::Like,
 ///             values: Box::new([
-///                 Expr::Value(Value::Ident("foo")),
+///                 Expr::Column { column_name: "foo", table_name: None },
 ///                 Expr::Value(Value::String("%bar")),
 ///             ])
 ///         }
@@ -417,7 +423,7 @@ macro_rules! and {
 ///         BinaryExpr {
 ///             operator: BinaryOperator::Equals,
 ///             values: Box::new([
-///                 Expr::Value(Value::Ident("id")),
+///                 Expr::Column { column_name: "id", table_name: None },
 ///                 Expr::Value(Value::I64(23)),
 ///             ])
 ///         }
@@ -426,7 +432,7 @@ macro_rules! and {
 ///         BinaryExpr {
 ///             operator: BinaryOperator::Like,
 ///             values: Box::new([
-///                 Expr::Value(Value::Ident("foo")),
+///                 Expr::Column { column_name: "foo", table_name: None },
 ///                 Expr::Value(Value::String("%bar")),
 ///             ])
 ///         }

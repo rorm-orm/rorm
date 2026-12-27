@@ -9,10 +9,10 @@ use crate::value::Value;
 
 /// `"<table_name>".<column_name>`
 pub(crate) fn column<'a>(table_name: &'a str, column_name: &'a str) -> Expr<'a> {
-    Expr::Value(Value::Column {
+    Expr::Column {
         table_name: Some(table_name),
         column_name,
-    })
+    }
 }
 
 /// A bind parameter
