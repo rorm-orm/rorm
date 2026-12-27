@@ -2,8 +2,8 @@ use std::fmt::Display;
 use std::fmt::Formatter;
 use std::fmt::Write;
 
-use crate::conditional::BuildCondition;
-use crate::conditional::Condition;
+use crate::expr::BuildCondition;
+use crate::expr::Expr;
 use crate::value::Value;
 use crate::DBImpl;
 
@@ -19,7 +19,7 @@ pub struct Join {
     /// Alias for the join table
     pub alias: String,
     /// Condition to apply the join on
-    pub condition: Condition<'static>,
+    pub condition: Expr<'static>,
 }
 
 /**
@@ -175,7 +175,7 @@ impl JoinedTarget {
         &self,
         s: &mut String,
         dialect: DBImpl,
-        where_clause: Option<&Condition<'static>>,
+        where_clause: Option<&Expr<'static>>,
         lookup: &mut Vec<Value<'static>>,
     ) {
         let Some(joins) = &self.joins else {
@@ -208,7 +208,7 @@ fn write_comma_form<'post_query>(
     s: &mut String,
     dialect: DBImpl,
     joins: &[Join],
-    where_clause: Option<&Condition<'post_query>>,
+    where_clause: Option<&Expr<'post_query>>,
     lookup: &mut Vec<Value<'post_query>>,
 ) {
     for (index, join) in joins.iter().enumerate() {
@@ -233,7 +233,7 @@ fn write_comma_form<'post_query>(
 fn write_and_where_clause<'post_query>(
     s: &mut String,
     dialect: DBImpl,
-    where_clause: Option<&Condition<'post_query>>,
+    where_clause: Option<&Expr<'post_query>>,
     lookup: &mut Vec<Value<'post_query>>,
 ) {
     if let Some(where_clause) = where_clause {

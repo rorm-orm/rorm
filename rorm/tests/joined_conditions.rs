@@ -11,11 +11,11 @@ use std::borrow::Cow;
 use rorm::and;
 use rorm::db::database::JoinTable;
 use rorm::db::database::Joins;
-use rorm::db::sql::conditional::BinaryExpression;
-use rorm::db::sql::conditional::BinaryOperator;
-use rorm::db::sql::conditional::Condition;
-use rorm::db::sql::conditional::UnaryExpression;
-use rorm::db::sql::conditional::UnaryOperator;
+use rorm::db::sql::expr::BinaryExpr;
+use rorm::db::sql::expr::BinaryOperator;
+use rorm::db::sql::expr::Expr;
+use rorm::db::sql::expr::UnaryExpr;
+use rorm::db::sql::expr::UnaryOperator;
 use rorm::db::sql::join_table::JoinType;
 use rorm::db::sql::value::Value;
 use rorm::delete;
@@ -223,10 +223,10 @@ fn left_join_editor<'a>() -> [JoinTable<'a, 'a>; 1] {
 }
 
 /// `a.name = 'bob' OR post.id = 3` (post 3 has no editor)
-fn editor_is_bob_or_post_3() -> Condition<'static> {
-    Condition::Disjunction(vec![
-        equals(column("a", "name"), Condition::Value(Value::String("bob"))),
-        equals(column("post", "id"), Condition::Value(Value::I64(3))),
+fn editor_is_bob_or_post_3() -> Expr<'static> {
+    Expr::Disjunction(vec![
+        equals(column("a", "name"), Expr::Value(Value::String("bob"))),
+        equals(column("post", "id"), Expr::Value(Value::I64(3))),
     ])
 }
 
@@ -281,7 +281,7 @@ async fn rorm_db_update_left_join_matches_null_foreign_key(db: TestDb) {
 ///
 /// Thread 1 has two posts without editor and thread 3 one,
 /// so there are 3 joined rows for 2 threads.
-fn multi_step_left_join<'a>() -> ([JoinTable<'a, 'a>; 2], Condition<'a>) {
+fn multi_step_left_join<'a>() -> ([JoinTable<'a, 'a>; 2], Expr<'a>) {
     (
         [
             left_join(
@@ -295,7 +295,7 @@ fn multi_step_left_join<'a>() -> ([JoinTable<'a, 'a>; 2], Condition<'a>) {
                 equals(column("b", "id"), column("a", "editor")),
             ),
         ],
-        Condition::UnaryCondition(UnaryExpression {
+        Expr::UnaryCondition(UnaryExpr {
             operator: UnaryOperator::IsNull,
             value: Box::new(column("b", "id")),
         }),
@@ -346,16 +346,16 @@ async fn rorm_db_update_multi_step_left_join(db: TestDb) {
 }
 
 /// `"<table_name>".<column_name>`
-fn column<'a>(table_name: &'a str, column_name: &'a str) -> Condition<'a> {
-    Condition::Value(Value::Column {
+fn column<'a>(table_name: &'a str, column_name: &'a str) -> Expr<'a> {
+    Expr::Value(Value::Column {
         table_name: Some(table_name),
         column_name,
     })
 }
 
 /// `(<lhs> = <rhs>)`
-fn equals<'a>(lhs: Condition<'a>, rhs: Condition<'a>) -> Condition<'a> {
-    Condition::BinaryCondition(BinaryExpression {
+fn equals<'a>(lhs: Expr<'a>, rhs: Expr<'a>) -> Expr<'a> {
+    Expr::BinaryCondition(BinaryExpr {
         operator: BinaryOperator::Equals,
         values: Box::new([lhs, rhs]),
     })
@@ -365,7 +365,7 @@ fn equals<'a>(lhs: Condition<'a>, rhs: Condition<'a>) -> Condition<'a> {
 fn left_join<'a>(
     table_name: &'a str,
     join_alias: &'a str,
-    join_condition: Condition<'a>,
+    join_condition: Expr<'a>,
 ) -> JoinTable<'a, 'a> {
     JoinTable {
         join_type: JoinType::LeftJoin,

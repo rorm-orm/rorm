@@ -1,7 +1,7 @@
 use std::fmt::Write;
 
-use crate::conditional::BuildCondition;
-use crate::conditional::Condition;
+use crate::expr::BuildCondition;
+use crate::expr::Expr;
 use crate::join_table::Join;
 use crate::select_column::SelectExpr;
 use crate::DBImpl;
@@ -23,7 +23,7 @@ pub struct Select {
     pub joins: Vec<Join>,
 
     /// Condition which rows to select
-    pub condition: Option<Condition<'static>>,
+    pub condition: Option<Expr<'static>>,
 
     /// Columns by which to order the select rows
     pub order_by: Vec<OrderBy>,

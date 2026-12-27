@@ -10,37 +10,54 @@ use crate::value::NullType;
 use crate::value::Value;
 use crate::DBImpl;
 
+///  Any expression
+#[derive(Debug, PartialEq, Clone)]
+pub enum Expr<'a> {
+    /// Representation of a value.
+    Value(Value<'a>),
+    /// Representation of a unary condition.
+    Unary(UnaryExpr<'a>),
+    /// Representation of a binary condition.
+    Binary(BinaryExpr<'a>),
+    /// Representation of a ternary condition.
+    Ternary(TernaryExpr<'a>),
+    /// A list of [Expr]s, that get expanded to "{} AND {} ..."
+    Conjunction(Vec<Expr<'a>>),
+    /// A list of [Expr]s, that get expanded to "{} OR {} ..."
+    Disjunction(Vec<Expr<'a>>),
+}
+
 /// An expression using a single value
 #[derive(Debug, PartialEq, Clone)]
-pub struct UnaryExpression<'a> {
+pub struct UnaryExpr<'a> {
     /// Operator applied to the value
     pub operator: UnaryOperator,
 
     /// Value the operator operates on
-    pub value: Box<Condition<'a>>,
+    pub value: Box<Expr<'a>>,
 }
 
 /// An expression using two values
 #[derive(Debug, PartialEq, Clone)]
-pub struct BinaryExpression<'a> {
+pub struct BinaryExpr<'a> {
     /// Operator applied to the values
     pub operator: BinaryOperator,
 
     /// Values the operator operates on
-    pub values: Box<[Condition<'a>; 2]>,
+    pub values: Box<[Expr<'a>; 2]>,
 }
 
 /// An expression using three values
 #[derive(Debug, PartialEq, Clone)]
-pub struct TernaryExpression<'a> {
+pub struct TernaryExpr<'a> {
     /// Operator applied to the values
     pub operator: TernaryOperator,
 
     /// Values the operator operates on
-    pub values: Box<[Condition<'a>; 3]>,
+    pub values: Box<[Expr<'a>; 3]>,
 }
 
-/// Operator of an [`UnaryExpression`]
+/// Operator of an [`UnaryExpr`]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
 pub enum UnaryOperator {
     /// `{} IS NULL"
@@ -55,7 +72,7 @@ pub enum UnaryOperator {
     Not,
 }
 
-/// Operator of an [`BinaryExpression`]
+/// Operator of an [`BinaryExpr`]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
 pub enum BinaryOperator {
     /// `{} = {}`
@@ -108,7 +125,7 @@ pub enum BinaryOperator {
     NotEqualsAny,
 }
 
-/// Operator of an [`TernaryExpression`]
+/// Operator of an [`TernaryExpr`]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
 pub enum TernaryOperator {
     /// `{} BETWEEN {} AND {}`
@@ -144,7 +161,7 @@ pub trait BuildCondition<'a>: 'a {
     ) -> Result<(), Error>;
 }
 
-impl<'a> BuildCondition<'a> for TernaryExpression<'a> {
+impl<'a> BuildCondition<'a> for TernaryExpr<'a> {
     fn build_to_writer(
         &self,
         writer: &mut impl Write,
@@ -167,7 +184,7 @@ impl<'a> BuildCondition<'a> for TernaryExpression<'a> {
     }
 }
 
-impl<'a> BuildCondition<'a> for BinaryExpression<'a> {
+impl<'a> BuildCondition<'a> for BinaryExpr<'a> {
     fn build_to_writer(
         &self,
         writer: &mut impl Write,
@@ -226,7 +243,7 @@ impl<'a> BuildCondition<'a> for BinaryExpression<'a> {
     }
 }
 
-impl<'a> BuildCondition<'a> for UnaryExpression<'a> {
+impl<'a> BuildCondition<'a> for UnaryExpr<'a> {
     fn build_to_writer(
         &self,
         writer: &mut impl Write,
@@ -253,26 +270,7 @@ impl<'a> BuildCondition<'a> for UnaryExpression<'a> {
     }
 }
 
-/**
-This enum represents a condition tree.
-*/
-#[derive(Debug, PartialEq, Clone)]
-pub enum Condition<'a> {
-    /// A list of [Condition]s, that get expanded to "{} AND {} ..."
-    Conjunction(Vec<Condition<'a>>),
-    /// A list of [Condition]s, that get expanded to "{} OR {} ..."
-    Disjunction(Vec<Condition<'a>>),
-    /// Representation of an unary condition.
-    UnaryCondition(UnaryExpression<'a>),
-    /// Representation of a binary condition.
-    BinaryCondition(BinaryExpression<'a>),
-    /// Representation of a ternary condition.
-    TernaryCondition(TernaryExpression<'a>),
-    /// Representation of a value.
-    Value(Value<'a>),
-}
-
-impl<'a> BuildCondition<'a> for Condition<'a> {
+impl<'a> BuildCondition<'a> for Expr<'a> {
     fn build_to_writer(
         &self,
         writer: &mut impl Write,
@@ -280,10 +278,10 @@ impl<'a> BuildCondition<'a> for Condition<'a> {
         lookup: &mut Vec<Value<'a>>,
     ) -> Result<(), Error> {
         match self {
-            Condition::Conjunction(conditions) | Condition::Disjunction(conditions) => {
+            Expr::Conjunction(conditions) | Expr::Disjunction(conditions) => {
                 let keyword = match self {
-                    Condition::Conjunction(_) => "AND ",
-                    Condition::Disjunction(_) => "OR ",
+                    Expr::Conjunction(_) => "AND ",
+                    Expr::Disjunction(_) => "OR ",
                     _ => unreachable!("All other possibilities would pass the outer match arm"),
                 };
                 write!(writer, "(")?;
@@ -300,12 +298,10 @@ impl<'a> BuildCondition<'a> for Condition<'a> {
                 write!(writer, ")")?;
                 Ok(())
             }
-            Condition::UnaryCondition(unary) => unary.build_to_writer(writer, dialect, lookup),
-            Condition::BinaryCondition(binary) => binary.build_to_writer(writer, dialect, lookup),
-            Condition::TernaryCondition(ternary) => {
-                ternary.build_to_writer(writer, dialect, lookup)
-            }
-            Condition::Value(value) => match value {
+            Expr::Unary(unary) => unary.build_to_writer(writer, dialect, lookup),
+            Expr::Binary(binary) => binary.build_to_writer(writer, dialect, lookup),
+            Expr::Ternary(ternary) => ternary.build_to_writer(writer, dialect, lookup),
+            Expr::Value(value) => match value {
                 #[allow(deprecated)]
                 Value::Ident(string) => write!(writer, "{string}"),
                 Value::Column {
@@ -353,136 +349,132 @@ impl<'a> BuildCondition<'a> for Condition<'a> {
     }
 }
 
-/**
-This macro is used to simplify the creation of conjunctive [Condition]s.
-It takes a variadic amount of conditions and places them in a [Condition::Conjunction].
-
-It does **not** try to simplify any conditions where one or no conditions are passed,
-so no one gets confused. This also ensures, that the return type of this macro
-is always [Condition::Conjunction].
-
-**Usage**:
-
-```
-use rorm_sql::and;
-use rorm_sql::conditional::Condition;
-use rorm_sql::conditional::BinaryExpression;
-use rorm_sql::conditional::BinaryOperator;
-use rorm_sql::value::Value;
-
-let condition = and!(
-    Condition::BinaryCondition(
-        BinaryExpression {
-            operator: BinaryOperator::Equals,
-            values: Box::new([
-                Condition::Value(Value::Ident("id")),
-                Condition::Value(Value::I64(23)),
-            ])
-        }
-    ),
-    Condition::BinaryCondition(
-        BinaryExpression {
-            operator: BinaryOperator::Like,
-            values: Box::new([
-                Condition::Value(Value::Ident("foo")),
-                Condition::Value(Value::String("%bar")),
-            ])
-        }
-    ),
-);
-```
-*/
+/// This macro is used to simplify the creation of conjunctive [Expr]s.
+/// It takes a variadic amount of conditions and places them in a [Expr::Conjunction].
+///
+/// It does **not** try to simplify any conditions where one or no conditions are passed,
+/// so no one gets confused. This also ensures, that the return type of this macro
+/// is always [Expr::Conjunction].
+///
+/// **Usage**:
+///
+/// ```
+/// use rorm_sql::and;
+/// use rorm_sql::expr::Expr;
+/// use rorm_sql::expr::BinaryExpr;
+/// use rorm_sql::expr::BinaryOperator;
+/// use rorm_sql::value::Value;
+///
+/// let condition = and!(
+///     Expr::Binary(
+///         BinaryExpr {
+///             operator: BinaryOperator::Equals,
+///             values: Box::new([
+///                 Expr::Value(Value::Ident("id")),
+///                 Expr::Value(Value::I64(23)),
+///             ])
+///         }
+///     ),
+///     Expr::Binary(
+///         BinaryExpr {
+///             operator: BinaryOperator::Like,
+///             values: Box::new([
+///                 Expr::Value(Value::Ident("foo")),
+///                 Expr::Value(Value::String("%bar")),
+///             ])
+///         }
+///     ),
+/// );
+/// ```
 #[macro_export]
 macro_rules! and {
     () => {{
-        $crate::conditional::Condition::Conjunction(vec![])
+        $crate::expr::Expr::Conjunction(vec![])
     }};
     ($($cond:expr),+ $(,)?) => {{
-        $crate::conditional::Condition::Conjunction(vec![$($cond),+])
+        $crate::expr::Expr::Conjunction(vec![$($cond),+])
     }};
 }
 
-/**
-This macro is used to simplify the creation of disjunctive [Condition]s.
-It takes a variadic amount of conditions and places them in a [Condition::Disjunction].
-
-It does **not** try to simplify any conditions where one or no conditions are passed,
-so no one gets confused. This also ensures, that the return type of this macro
-is always [Condition::Disjunction].
-
-**Usage**:
-
-```
-use rorm_sql::or;
-use rorm_sql::conditional::Condition;
-use rorm_sql::conditional::BinaryExpression;
-use rorm_sql::conditional::BinaryOperator;
-use rorm_sql::value::Value;
-
-let condition = or!(
-    Condition::BinaryCondition(
-        BinaryExpression {
-            operator: BinaryOperator::Equals,
-            values: Box::new([
-                Condition::Value(Value::Ident("id")),
-                Condition::Value(Value::I64(23)),
-            ])
-        }
-    ),
-    Condition::BinaryCondition(
-        BinaryExpression {
-            operator: BinaryOperator::Like,
-            values: Box::new([
-                Condition::Value(Value::Ident("foo")),
-                Condition::Value(Value::String("%bar")),
-            ])
-        }
-    ),
-);
-```
- */
+/// This macro is used to simplify the creation of disjunctive [Expr]s.
+/// It takes a variadic amount of conditions and places them in a [Expr::Disjunction].
+///
+/// It does **not** try to simplify any conditions where one or no conditions are passed,
+/// so no one gets confused. This also ensures, that the return type of this macro
+/// is always [Expr::Disjunction].
+///
+/// **Usage**:
+///
+/// ```
+/// use rorm_sql::or;
+/// use rorm_sql::expr::Expr;
+/// use rorm_sql::expr::BinaryExpr;
+/// use rorm_sql::expr::BinaryOperator;
+/// use rorm_sql::value::Value;
+///
+/// let condition = or!(
+///     Expr::Binary(
+///         BinaryExpr {
+///             operator: BinaryOperator::Equals,
+///             values: Box::new([
+///                 Expr::Value(Value::Ident("id")),
+///                 Expr::Value(Value::I64(23)),
+///             ])
+///         }
+///     ),
+///     Expr::Binary(
+///         BinaryExpr {
+///             operator: BinaryOperator::Like,
+///             values: Box::new([
+///                 Expr::Value(Value::Ident("foo")),
+///                 Expr::Value(Value::String("%bar")),
+///             ])
+///         }
+///     ),
+/// );
+/// ```
 #[macro_export]
 macro_rules! or {
     () => {{
-        $crate::conditional::Condition::Disjunction(vec![])
+        $crate::expr::Expr::Disjunction(vec![])
     }};
     ($($cond:expr),+ $(,)?) => {{
-        $crate::conditional::Condition::Disjunction(vec![$($cond),+])
+        $crate::expr::Expr::Disjunction(vec![$($cond),+])
     }};
 }
 
 #[cfg(test)]
 mod test {
-    use crate::conditional::Condition;
+    use crate::expr::Expr;
     use crate::value::Value;
 
     #[test]
     fn empty_and() {
-        assert_eq!(and!(), Condition::Conjunction(vec![]))
+        assert_eq!(and!(), Expr::Conjunction(vec![]))
     }
 
     #[test]
     fn empty_or() {
-        assert_eq!(or!(), Condition::Disjunction(vec![]))
+        assert_eq!(or!(), Expr::Disjunction(vec![]))
     }
 
     #[test]
     fn and_01() {
         assert_eq!(
-            and!(Condition::Value(Value::String("foo"))),
-            Condition::Conjunction(vec![Condition::Value(Value::String("foo"))])
+            and!(Expr::Value(Value::String("foo"))),
+            Expr::Conjunction(vec![Expr::Value(Value::String("foo"))])
         );
     }
     #[test]
     fn and_02() {
         assert_eq!(
             and!(
-                Condition::Value(Value::String("foo")),
-                Condition::Value(Value::String("foo"))
+                Expr::Value(Value::String("foo")),
+                Expr::Value(Value::String("foo"))
             ),
-            Condition::Conjunction(vec![
-                Condition::Value(Value::String("foo")),
-                Condition::Value(Value::String("foo"))
+            Expr::Conjunction(vec![
+                Expr::Value(Value::String("foo")),
+                Expr::Value(Value::String("foo"))
             ])
         );
     }
@@ -490,20 +482,20 @@ mod test {
     #[test]
     fn or_01() {
         assert_eq!(
-            or!(Condition::Value(Value::String("foo"))),
-            Condition::Disjunction(vec![Condition::Value(Value::String("foo"))])
+            or!(Expr::Value(Value::String("foo"))),
+            Expr::Disjunction(vec![Expr::Value(Value::String("foo"))])
         );
     }
     #[test]
     fn or_02() {
         assert_eq!(
             or!(
-                Condition::Value(Value::String("foo")),
-                Condition::Value(Value::String("foo"))
+                Expr::Value(Value::String("foo")),
+                Expr::Value(Value::String("foo"))
             ),
-            Condition::Disjunction(vec![
-                Condition::Value(Value::String("foo")),
-                Condition::Value(Value::String("foo"))
+            Expr::Disjunction(vec![
+                Expr::Value(Value::String("foo")),
+                Expr::Value(Value::String("foo"))
             ])
         );
     }

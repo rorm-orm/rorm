@@ -10,8 +10,8 @@ use crate::row::Row;
 use crate::transaction::Transaction;
 use crate::transaction::TransactionError;
 use rorm_declaration::config::DatabaseDriver;
-use rorm_sql::conditional;
 use rorm_sql::delete::Delete;
+use rorm_sql::expr;
 use rorm_sql::insert::Insert;
 use rorm_sql::join_table::{Join, Joins};
 use rorm_sql::on_conflict::OnConflict;
@@ -148,7 +148,7 @@ pub fn query<'exe, 'data, Q: QueryType<'exe>>(
     model: &str,
     exprs: Vec<SelectExpr>,
     joins: Vec<Join>,
-    condition: Option<conditional::Condition<'static>>,
+    condition: Option<expr::Expr<'static>>,
     order_by: Vec<OrderBy>,
     limit_of_offset: Option<Q::LimitOrOffset>,
     distinct: bool,
@@ -328,7 +328,7 @@ pub async fn delete(
     executor: impl Executor<'_>,
     model: &str,
     joins: Option<Joins>,
-    condition: Option<conditional::Condition<'static>>,
+    condition: Option<expr::Expr<'static>>,
 ) -> Result<u64, Error> {
     let q = Delete {
         table: model.to_string(),
@@ -361,7 +361,7 @@ pub async fn update<'post_build>(
     model: &str,
     updates: Vec<(String, Value<'static>)>,
     joins: Option<Joins>,
-    condition: Option<conditional::Condition<'static>>,
+    condition: Option<expr::Expr<'static>>,
 ) -> Result<u64, Error> {
     let q = Update {
         table: model.to_string(),

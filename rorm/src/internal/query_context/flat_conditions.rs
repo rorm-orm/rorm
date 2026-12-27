@@ -17,7 +17,7 @@ use crate::internal::query_context::QueryContext;
 use crate::internal::relation_path::PathId;
 
 mod sql {
-    pub use crate::db::sql::conditional::*;
+    pub use crate::db::sql::expr::*;
     pub use crate::db::sql::value::*;
 }
 
@@ -58,14 +58,14 @@ impl QueryContext<'_> {
         &self,
         head: FlatCondition,
         tail: &mut impl Iterator<Item = FlatCondition>,
-    ) -> Result<sql::Condition<'_>, GetConditionError> {
+    ) -> Result<sql::Expr<'_>, GetConditionError> {
         use GetConditionError::*;
 
         Ok(match head {
             FlatCondition::StartCollection(op) => {
                 let op = match op {
-                    CollectionOperator::And => sql::Condition::Conjunction,
-                    CollectionOperator::Or => sql::Condition::Disjunction,
+                    CollectionOperator::And => sql::Expr::Conjunction,
+                    CollectionOperator::Or => sql::Expr::Disjunction,
                 };
                 let mut args = Vec::new();
                 loop {
@@ -79,16 +79,12 @@ impl QueryContext<'_> {
                 op(args)
             }
             FlatCondition::EndCollection => return Err(CollectionEnd),
-            FlatCondition::UnaryCondition(operator) => {
-                sql::Condition::UnaryCondition(sql::UnaryExpression {
-                    operator,
-                    value: Box::new(
-                        self.get_condition_inner(tail.next().ok_or(MissingNodes)?, tail)?,
-                    ),
-                })
-            }
+            FlatCondition::UnaryCondition(operator) => sql::Expr::UnaryCondition(sql::UnaryExpr {
+                operator,
+                value: Box::new(self.get_condition_inner(tail.next().ok_or(MissingNodes)?, tail)?),
+            }),
             FlatCondition::BinaryCondition(operator) => {
-                sql::Condition::BinaryCondition(sql::BinaryExpression {
+                sql::Expr::BinaryCondition(sql::BinaryExpr {
                     operator,
                     values: Box::new([
                         self.get_condition_inner(tail.next().ok_or(MissingNodes)?, tail)?,
@@ -97,7 +93,7 @@ impl QueryContext<'_> {
                 })
             }
             FlatCondition::TernaryCondition(operator) => {
-                sql::Condition::TernaryCondition(sql::TernaryExpression {
+                sql::Expr::TernaryCondition(sql::TernaryExpr {
                     operator,
                     values: Box::new([
                         self.get_condition_inner(tail.next().ok_or(MissingNodes)?, tail)?,
@@ -107,10 +103,10 @@ impl QueryContext<'_> {
                 })
             }
             FlatCondition::Value(index) => {
-                sql::Condition::Value(self.values.get(index).ok_or(UnknownValue)?.as_sql())
+                sql::Expr::Value(self.values.get(index).ok_or(UnknownValue)?.as_sql())
             }
             FlatCondition::Column(table_name, column_name) => {
-                sql::Condition::Value(sql::Value::Column {
+                sql::Expr::Value(sql::Value::Column {
                     table_name: Some(self.join_aliases.get(&table_name).ok_or(UnknownAlias)?),
                     column_name,
                 })

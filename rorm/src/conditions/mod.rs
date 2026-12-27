@@ -1,13 +1,13 @@
 //! A high-level generic condition tree
 //!
-//! It is basically a generic version of the [`rorm_sql::Condition`](rorm_db::sql::conditional::Condition) tree.
+//! It is basically a generic version of the [`rorm_sql::Condition`](rorm_db::sql::expr::Expr) tree.
 
 use std::borrow::Cow;
 use std::sync::Arc;
 
-pub use rorm_db::sql::conditional::BinaryOperator;
-pub use rorm_db::sql::conditional::TernaryOperator;
-pub use rorm_db::sql::conditional::UnaryOperator;
+pub use rorm_db::sql::expr::BinaryOperator;
+pub use rorm_db::sql::expr::TernaryOperator;
+pub use rorm_db::sql::expr::UnaryOperator;
 use rorm_db::sql::value;
 
 pub mod collections;
@@ -235,7 +235,7 @@ pub enum Value<'a> {
     ArrayBitVec(Vec<&'a bit_vec::BitVec>), // TODO: why no Cow?
 }
 impl Value<'_> {
-    /// Convert into an [`sql::Value`](value::Value) instead of an [`sql::Condition`](rorm_db::sql::conditional::Condition) directly.
+    /// Convert into an [`sql::Value`](value::Value) instead of an [`sql::Condition`](rorm_db::sql::expr::Expr) directly.
     pub fn as_sql(&self) -> value::Value<'_> {
         match self {
             Value::Null(null_type) => value::Value::Null(*null_type),

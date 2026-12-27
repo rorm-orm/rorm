@@ -240,7 +240,7 @@ impl<'v> QueryContext<'v> {
     pub fn try_get_condition(
         &self,
         index: usize,
-    ) -> Result<rorm_db::sql::conditional::Condition<'_>, GetConditionError> {
+    ) -> Result<rorm_db::sql::expr::Expr<'_>, GetConditionError> {
         let (head, mut tail) = self
             .conditions
             .get(index..)
@@ -262,16 +262,13 @@ impl<'v> QueryContext<'v> {
     /// # Panics
     /// If the index is invalid (wasn't returned by a previous call to [`QueryContext::add_condition`])
     /// or the `Condition`'s implementation left the query context in an invalid state.
-    pub fn get_condition(&self, index: usize) -> rorm_db::sql::conditional::Condition<'_> {
+    pub fn get_condition(&self, index: usize) -> rorm_db::sql::expr::Expr<'_> {
         self.try_get_condition(index)
             .expect("Got invalid condition index")
     }
 
     /// Shorthand for calling [`Self::get_condition`] on an optional index
-    pub fn get_condition_opt(
-        &self,
-        index: Option<usize>,
-    ) -> Option<rorm_db::sql::conditional::Condition<'_>> {
+    pub fn get_condition_opt(&self, index: Option<usize>) -> Option<rorm_db::sql::expr::Expr<'_>> {
         index.map(|index| self.get_condition(index))
     }
 

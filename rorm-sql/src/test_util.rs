@@ -1,28 +1,28 @@
 //! Shorthands for building conditions and joins in unit tests
 
-use crate::conditional::BinaryExpression;
-use crate::conditional::BinaryOperator;
-use crate::conditional::Condition;
+use crate::expr::BinaryExpr;
+use crate::expr::BinaryOperator;
+use crate::expr::Expr;
 use crate::join_table::Join;
 use crate::join_table::JoinType;
 use crate::value::Value;
 
 /// `"<table_name>".<column_name>`
-pub(crate) fn column<'a>(table_name: &'a str, column_name: &'a str) -> Condition<'a> {
-    Condition::Value(Value::Column {
+pub(crate) fn column<'a>(table_name: &'a str, column_name: &'a str) -> Expr<'a> {
+    Expr::Value(Value::Column {
         table_name: Some(table_name),
         column_name,
     })
 }
 
 /// A bind parameter
-pub(crate) fn value(value: Value<'_>) -> Condition<'_> {
-    Condition::Value(value)
+pub(crate) fn value(value: Value<'_>) -> Expr<'_> {
+    Expr::Value(value)
 }
 
 /// `(<lhs> = <rhs>)`
-pub(crate) fn equals<'a>(lhs: Condition<'a>, rhs: Condition<'a>) -> Condition<'a> {
-    Condition::BinaryCondition(BinaryExpression {
+pub(crate) fn equals<'a>(lhs: Expr<'a>, rhs: Expr<'a>) -> Expr<'a> {
+    Expr::Binary(BinaryExpr {
         operator: BinaryOperator::Equals,
         values: Box::new([lhs, rhs]),
     })
@@ -39,10 +39,10 @@ pub(crate) fn left_join_editor_as<'a>(table_name: &'static str, alias: &'static 
 }
 
 /// `"post" LEFT JOIN "user" AS a` (the post's editor) and `a.name = 'bob' OR post.id = 3`
-pub(crate) fn left_join_editor() -> (Vec<Join>, Condition<'static>) {
+pub(crate) fn left_join_editor() -> (Vec<Join>, Expr<'static>) {
     (
         vec![left_join_editor_as("post", "a")],
-        Condition::Disjunction(vec![
+        Expr::Disjunction(vec![
             equals(column("a", "name"), value(Value::String("bob"))),
             equals(column("post", "id"), value(Value::I64(3))),
         ]),
@@ -92,14 +92,14 @@ pub(crate) fn cross_join() -> Vec<Join> {
 
 /// `"post" LEFT JOIN "user" AS a JOIN "thread" AS b` (the post's editor and thread)
 /// with the values `'bob'` and `'rust'` in their join conditions and `post.id = 3`
-pub(crate) fn values_in_join_conditions() -> (Vec<Join>, Condition<'static>) {
+pub(crate) fn values_in_join_conditions() -> (Vec<Join>, Expr<'static>) {
     (
         vec![
             Join {
                 join_type: JoinType::LeftJoin,
                 table: "user".to_string(),
                 alias: "a".to_string(),
-                condition: Condition::Conjunction(vec![
+                condition: Expr::Conjunction(vec![
                     equals(column("a", "id"), column("post", "editor")),
                     equals(column("a", "name"), value(Value::String("bob"))),
                 ]),
@@ -108,7 +108,7 @@ pub(crate) fn values_in_join_conditions() -> (Vec<Join>, Condition<'static>) {
                 join_type: JoinType::Join,
                 table: "thread".to_string(),
                 alias: "b".to_string(),
-                condition: Condition::Conjunction(vec![
+                condition: Expr::Conjunction(vec![
                     equals(column("b", "id"), column("post", "thread")),
                     equals(column("b", "name"), value(Value::String("rust"))),
                 ]),

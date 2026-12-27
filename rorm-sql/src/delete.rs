@@ -1,7 +1,7 @@
 use std::fmt::Write;
 
-use crate::conditional::BuildCondition;
-use crate::conditional::Condition;
+use crate::expr::BuildCondition;
+use crate::expr::Expr;
 use crate::join_table::JoinedTarget;
 use crate::join_table::Joins;
 use crate::DBImpl;
@@ -19,7 +19,7 @@ pub struct Delete {
     /// Condition which rows to delete
     ///
     /// `None` will delete all rows.
-    pub condition: Option<Condition<'static>>,
+    pub condition: Option<Expr<'static>>,
 }
 
 impl Delete {
@@ -96,8 +96,8 @@ impl Delete {
 
 #[cfg(test)]
 mod test {
-    use crate::conditional::Condition;
     use crate::delete::Delete;
+    use crate::expr::Expr;
     use crate::join_table::Join;
     use crate::join_table::Joins;
     use crate::test_util::column;
@@ -168,7 +168,7 @@ mod test {
         dialect: DBImpl,
         table_name: &str,
         joins: &[Join],
-        where_clause: Option<&Condition<'static>>,
+        where_clause: Option<&Expr<'static>>,
     ) -> (String, Vec<Value<'static>>) {
         Delete {
             table: table_name.to_string(),

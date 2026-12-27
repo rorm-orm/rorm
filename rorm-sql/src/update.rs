@@ -1,12 +1,12 @@
 use std::fmt::Write;
 
-use crate::conditional::BuildCondition;
-use crate::conditional::Condition;
 #[cfg(feature = "postgres")]
 use crate::db_specific::postgres;
 #[cfg(feature = "sqlite")]
 use crate::db_specific::sqlite;
 use crate::error::Error;
+use crate::expr::BuildCondition;
+use crate::expr::Expr;
 use crate::join_table::JoinedTarget;
 use crate::join_table::Joins;
 use crate::value::NullType;
@@ -29,7 +29,7 @@ pub struct Update {
     /// Condition which rows to update
     ///
     /// `None` will update all rows.
-    pub condition: Option<Condition<'static>>,
+    pub condition: Option<Expr<'static>>,
 
     /// Table joins used in `condition`
     pub joins: Option<Joins>,
@@ -151,7 +151,7 @@ impl Update {
 
 #[cfg(test)]
 mod test {
-    use crate::conditional::Condition;
+    use crate::expr::Expr;
     #[cfg(feature = "sqlite")]
     use crate::join_table::Join;
     #[cfg(feature = "sqlite")]
@@ -263,7 +263,7 @@ mod test {
         dialect: DBImpl,
         table_name: &str,
         joins: &[Join],
-        condition: Option<&Condition<'static>>,
+        condition: Option<&Expr<'static>>,
     ) -> (String, Vec<Value<'static>>) {
         Update {
             table: table_name.to_string(),

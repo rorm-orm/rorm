@@ -9,8 +9,6 @@ compile_error!("One of the features sqlite, postgres must be activated");
 pub mod aggregation;
 /// Implementation of SQL ALTER TABLE statements
 pub mod alter_table;
-///This module defines the conditional statements
-pub mod conditional;
 /// Implementation of SQL CREATE COLUMN statements
 pub mod create_column;
 /// Implementation of SQL CREATE INDEX
@@ -27,6 +25,8 @@ pub mod drop_index;
 pub mod drop_table;
 /// Definition of error types that can occur.
 pub mod error;
+///This module defines the conditional statements
+pub mod expr;
 /// Implementation of SQL INSERT statements
 pub mod insert;
 /// Implementation of JOIN statements
