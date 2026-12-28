@@ -1,11 +1,7 @@
 //! Various helper for implementing the `FieldType` traits
 
-use crate::conditions::Binary;
-use crate::conditions::BinaryOperator;
 use crate::conditions::Column;
-use crate::conditions::In;
-use crate::conditions::InOperator;
-use crate::conditions::Value;
+use crate::expr::Expr;
 use crate::fields::proxy;
 use crate::fields::traits::into_value::IntoValue;
 use crate::fields::traits::FieldEq;
@@ -25,28 +21,18 @@ where
     Rhs: IntoValue<'rhs>,
     T: SimpleFieldEq<Rhs> + FieldType,
 {
-    type EqCond<I: proxy::FieldProxyImpl> = Binary<Column<I>, Value<'rhs>>;
     fn field_equals<I: proxy::FieldProxyImpl>(
         field: proxy::FieldProxy<I>,
         value: Rhs,
-    ) -> Self::EqCond<I> {
-        Binary {
-            operator: BinaryOperator::Equals,
-            fst_arg: Column(field),
-            snd_arg: value.into_value(),
-        }
+    ) -> Expr<'rhs> {
+        Expr::equals(Column(field).into(), value.into_value().into())
     }
 
-    type NeCond<I: proxy::FieldProxyImpl> = Binary<Column<I>, Value<'rhs>>;
     fn field_not_equals<I: proxy::FieldProxyImpl>(
         field: proxy::FieldProxy<I>,
         value: Rhs,
-    ) -> Self::NeCond<I> {
-        Binary {
-            operator: BinaryOperator::NotEquals,
-            fst_arg: Column(field),
-            snd_arg: value.into_value(),
-        }
+    ) -> Expr<'rhs> {
+        Expr::not_equals(Column(field).into(), value.into_value().into())
     }
 }
 
@@ -59,52 +45,32 @@ where
     Rhs: IntoValue<'rhs>,
     T: SimpleFieldOrd<Rhs> + FieldType,
 {
-    type LtCond<I: proxy::FieldProxyImpl> = Binary<Column<I>, Value<'rhs>>;
     fn field_less_than<I: proxy::FieldProxyImpl>(
         field: proxy::FieldProxy<I>,
         value: Rhs,
-    ) -> Self::LtCond<I> {
-        Binary {
-            operator: BinaryOperator::Less,
-            fst_arg: Column(field),
-            snd_arg: value.into_value(),
-        }
+    ) -> Expr<'rhs> {
+        Expr::less_than(Column(field).into(), value.into_value().into())
     }
 
-    type LeCond<I: proxy::FieldProxyImpl> = Binary<Column<I>, Value<'rhs>>;
     fn field_less_equals<I: proxy::FieldProxyImpl>(
         field: proxy::FieldProxy<I>,
         value: Rhs,
-    ) -> Self::LeCond<I> {
-        Binary {
-            operator: BinaryOperator::LessOrEquals,
-            fst_arg: Column(field),
-            snd_arg: value.into_value(),
-        }
+    ) -> Expr<'rhs> {
+        Expr::less_equals(Column(field).into(), value.into_value().into())
     }
 
-    type GtCond<I: proxy::FieldProxyImpl> = Binary<Column<I>, Value<'rhs>>;
     fn field_greater_than<I: proxy::FieldProxyImpl>(
         field: proxy::FieldProxy<I>,
         value: Rhs,
-    ) -> Self::GtCond<I> {
-        Binary {
-            operator: BinaryOperator::Greater,
-            fst_arg: Column(field),
-            snd_arg: value.into_value(),
-        }
+    ) -> Expr<'rhs> {
+        Expr::greater_than(Column(field).into(), value.into_value().into())
     }
 
-    type GeCond<I: proxy::FieldProxyImpl> = Binary<Column<I>, Value<'rhs>>;
     fn field_greater_equals<I: proxy::FieldProxyImpl>(
         field: proxy::FieldProxy<I>,
         value: Rhs,
-    ) -> Self::GeCond<I> {
-        Binary {
-            operator: BinaryOperator::GreaterOrEquals,
-            fst_arg: Column(field),
-            snd_arg: value.into_value(),
-        }
+    ) -> Expr<'rhs> {
+        Expr::greater_equals(Column(field).into(), value.into_value().into())
     }
 }
 
@@ -117,30 +83,15 @@ where
     Rhs: IntoValue<'rhs>,
     T: SimpleFieldLike<Rhs> + FieldType,
 {
-    type LiCond<I: proxy::FieldProxyImpl> = Binary<Column<I>, Value<'rhs>>;
-
-    fn field_like<I: proxy::FieldProxyImpl>(
-        field: proxy::FieldProxy<I>,
-        value: Rhs,
-    ) -> Self::LiCond<I> {
-        Binary {
-            operator: BinaryOperator::Like,
-            fst_arg: Column(field),
-            snd_arg: value.into_value(),
-        }
+    fn field_like<I: proxy::FieldProxyImpl>(field: proxy::FieldProxy<I>, value: Rhs) -> Expr<'rhs> {
+        Expr::like(Column(field).into(), value.into_value().into())
     }
-
-    type NlCond<I: proxy::FieldProxyImpl> = Binary<Column<I>, Value<'rhs>>;
 
     fn field_not_like<I: proxy::FieldProxyImpl>(
         field: proxy::FieldProxy<I>,
         value: Rhs,
-    ) -> Self::NlCond<I> {
-        Binary {
-            operator: BinaryOperator::NotLike,
-            fst_arg: Column(field),
-            snd_arg: value.into_value(),
-        }
+    ) -> Expr<'rhs> {
+        Expr::not_like(Column(field).into(), value.into_value().into())
     }
 }
 
@@ -154,30 +105,21 @@ where
     Rhs::Item: IntoValue<'rhs>,
     T: SimpleFieldIn<Rhs::Item> + FieldType,
 {
-    type InCond<I: proxy::FieldProxyImpl> = In<Column<I>, Value<'rhs>>;
-
-    fn field_in<I: proxy::FieldProxyImpl>(
-        field: proxy::FieldProxy<I>,
-        value: Rhs,
-    ) -> Self::InCond<I> {
-        In {
-            operator: InOperator::In,
-            fst_arg: Column(field),
-            snd_arg: value.into_iter().map(IntoValue::into_value).collect(),
-        }
+    fn field_in<I: proxy::FieldProxyImpl>(field: proxy::FieldProxy<I>, value: Rhs) -> Expr<'rhs> {
+        let args = value
+            .into_iter()
+            .map(|x| Expr::equals(Column(field).into(), x.into_value().into()));
+        Expr::or(args).unwrap_or(Expr::FALSE)
     }
-
-    type NiCond<I: proxy::FieldProxyImpl> = In<Column<I>, Value<'rhs>>;
 
     fn field_not_in<I: proxy::FieldProxyImpl>(
         field: proxy::FieldProxy<I>,
         value: Rhs,
-    ) -> Self::NiCond<I> {
-        In {
-            operator: InOperator::NotIn,
-            fst_arg: Column(field),
-            snd_arg: value.into_iter().map(IntoValue::into_value).collect(),
-        }
+    ) -> Expr<'rhs> {
+        let args = value
+            .into_iter()
+            .map(|x| Expr::not_equals(Column(field).into(), x.into_value().into()));
+        Expr::and(args).unwrap_or(Expr::TRUE)
     }
 }
 
@@ -192,30 +134,18 @@ where
     Rhs: IntoValue<'rhs>,
     T: SimpleFieldLike<Rhs> + FieldType,
 {
-    type IliCond<I: proxy::FieldProxyImpl> = Binary<Column<I>, Value<'rhs>>;
-
     fn field_ilike<I: proxy::FieldProxyImpl>(
         field: proxy::FieldProxy<I>,
         value: Rhs,
-    ) -> Self::IliCond<I> {
-        Binary {
-            operator: BinaryOperator::ILike,
-            fst_arg: Column(field),
-            snd_arg: value.into_value(),
-        }
+    ) -> Expr<'rhs> {
+        Expr::ilike(Column(field).into(), value.into_value().into())
     }
-
-    type NilCond<I: proxy::FieldProxyImpl> = Binary<Column<I>, Value<'rhs>>;
 
     fn field_not_ilike<I: proxy::FieldProxyImpl>(
         field: proxy::FieldProxy<I>,
         value: Rhs,
-    ) -> Self::NilCond<I> {
-        Binary {
-            operator: BinaryOperator::NotILike,
-            fst_arg: Column(field),
-            snd_arg: value.into_value(),
-        }
+    ) -> Expr<'rhs> {
+        Expr::not_ilike(Column(field).into(), value.into_value().into())
     }
 }
 

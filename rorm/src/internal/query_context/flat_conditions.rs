@@ -8,7 +8,6 @@
 //! and the `Condition` [`Column`](crate::conditions::Column) requires generating join aliases (owned strings)
 //! after the use constructed his condition tree.
 
-use crate::conditions::collections::CollectionOperator;
 use crate::conditions::BinaryOperator;
 use crate::conditions::TernaryOperator;
 use crate::conditions::UnaryOperator;
@@ -18,8 +17,6 @@ use crate::internal::relation_path::PathId;
 #[derive(Copy, Clone, Debug)]
 #[allow(unused)]
 pub(crate) enum FlatCondition {
-    StartCollection(CollectionOperator),
-    EndCollection,
     UnaryCondition(UnaryOperator),
     BinaryCondition(BinaryOperator),
     TernaryCondition(TernaryOperator),

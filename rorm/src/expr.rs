@@ -35,8 +35,54 @@ impl Expr<'_> {
         sql: sql::Expr::Leaf(ColumnOrValue::Value(Value::Bool(false))),
     };
 
+    pub fn is_none(self) -> Self {
+        self.unary(UnaryOperator::IsNull)
+    }
+
+    pub fn is_some(self) -> Self {
+        self.unary(UnaryOperator::IsNotNull)
+    }
+
     pub fn equals(self, other: Self) -> Self {
         self.binary(BinaryOperator::Equals, other)
+    }
+
+    pub fn not_equals(self, other: Self) -> Self {
+        self.binary(BinaryOperator::NotEquals, other)
+    }
+
+    pub fn less_than(self, other: Self) -> Self {
+        self.binary(BinaryOperator::Less, other)
+    }
+
+    pub fn less_equals(self, other: Self) -> Self {
+        self.binary(BinaryOperator::LessOrEquals, other)
+    }
+
+    pub fn greater_than(self, other: Self) -> Self {
+        self.binary(BinaryOperator::Greater, other)
+    }
+
+    pub fn greater_equals(self, other: Self) -> Self {
+        self.binary(BinaryOperator::GreaterOrEquals, other)
+    }
+
+    pub fn like(self, other: Self) -> Self {
+        self.binary(BinaryOperator::Like, other)
+    }
+
+    pub fn not_like(self, other: Self) -> Self {
+        self.binary(BinaryOperator::NotLike, other)
+    }
+
+    #[cfg(feature = "postgres-only")]
+    pub fn ilike(self, other: Self) -> Self {
+        self.binary(BinaryOperator::ILike, other)
+    }
+
+    #[cfg(feature = "postgres-only")]
+    pub fn not_ilike(self, other: Self) -> Self {
+        self.binary(BinaryOperator::NotILike, other)
     }
 
     pub fn or(args: impl IntoIterator<Item = Self>) -> Option<Self> {
@@ -140,4 +186,18 @@ impl ExprLeaf for ColumnOrValue<'_> {
             }
         }
     }
+}
+
+#[macro_export]
+macro_rules! and {
+    ($($expr:expr),+ $(,)?) => {
+        $crate::expr::Expr::and([$($expr),+]).expect("More than one item")
+    };
+}
+
+#[macro_export]
+macro_rules! or {
+    ($($expr:expr),+ $(,)?) => {
+        $crate::expr::Expr::or([$($expr),+]).expect("More than one item")
+    };
 }

@@ -12,10 +12,8 @@
 //!   matches the type the trait is implemented on. This isn't enforced using trait bounds (yet?) to reduce complexity.
 
 use super::FieldType;
-use crate::conditions::Binary;
-use crate::conditions::BinaryOperator;
 use crate::conditions::Column;
-use crate::conditions::Condition;
+use crate::expr::Expr;
 use crate::fields::proxy::FieldProxy;
 use crate::fields::proxy::FieldProxyImpl;
 use crate::internal::field::Field;
@@ -25,98 +23,61 @@ use crate::internal::field::SingleColumnField;
 ///
 /// **Read module notes, before using.**
 pub trait FieldEq<'rhs, Rhs, Any = ()>: FieldType {
-    /// Condition type returned from [`FieldEq::field_equals`]
-    type EqCond<I: FieldProxyImpl>: Condition<'rhs>;
-
     /// Compare the field to another value using `==`
-    fn field_equals<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Self::EqCond<I>;
-
-    /// Condition type returned from [`FieldEq::field_not_equals`]
-    type NeCond<I: FieldProxyImpl>: Condition<'rhs>;
+    fn field_equals<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>;
 
     /// Compare the field to another value using `!=`
-    fn field_not_equals<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Self::NeCond<I>;
+    fn field_not_equals<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>;
 }
 
 /// Trait for field types that form an order.
 ///
 /// **Read module notes, before using.**
 pub trait FieldOrd<'rhs, Rhs, Any = ()>: FieldType {
-    /// Condition type returned from [`FieldOrd::field_less_than`]
-    type LtCond<I: FieldProxyImpl>: Condition<'rhs>;
-
     /// Compare the field to another value using `<`
-    fn field_less_than<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Self::LtCond<I>;
-
-    /// Condition type returned from [`FieldOrd::field_less_equals`]
-    type LeCond<I: FieldProxyImpl>: Condition<'rhs>;
+    fn field_less_than<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>;
 
     /// Compare the field to another value using `<=`
-    fn field_less_equals<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Self::LeCond<I>;
-
-    /// Condition type returned from [`FieldOrd::field_greater_than`]
-    type GtCond<I: FieldProxyImpl>: Condition<'rhs>;
+    fn field_less_equals<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>;
 
     /// Compare the field to another value using `<`
-    fn field_greater_than<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Self::GtCond<I>;
-
-    /// Condition type returned from [`FieldOrd::field_greater_equals`]
-    type GeCond<I: FieldProxyImpl>: Condition<'rhs>;
+    fn field_greater_than<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>;
 
     /// Compare the field to another value using `>=`
-    fn field_greater_equals<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs)
-        -> Self::GeCond<I>;
+    fn field_greater_equals<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>;
 }
 
 /// Trait for field types to implement sql's `LIKE` comparison.
 ///
 /// **Read module notes, before using.**
 pub trait FieldLike<'rhs, Rhs, Any = ()>: FieldType {
-    /// Condition type returned from [`FieldLike::field_like`]
-    type LiCond<I: FieldProxyImpl>: Condition<'rhs>;
-
     /// Compare the field to another value using `LIKE`
-    fn field_like<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Self::LiCond<I>;
-
-    /// Condition type returned from [`FieldLike::field_not_like`]
-    type NlCond<I: FieldProxyImpl>: Condition<'rhs>;
+    fn field_like<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>;
 
     /// Compare the field to another value using `NOT LIKE`
-    fn field_not_like<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Self::NlCond<I>;
+    fn field_not_like<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>;
 }
 
 /// Trait for field types to implement sql's `REGEXP` comparison.
 ///
 /// **Read module notes, before using.**
 pub trait FieldRegexp<'rhs, Rhs, Any = ()>: FieldType {
-    /// Condition type returned from [`FieldRegexp::field_regexp`]
-    type ReCond<I: FieldProxyImpl>: Condition<'rhs>;
-
     /// Compare the field to another value using `REGEXP`
-    fn field_regexp<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Self::ReCond<I>;
-
-    /// Condition type returned from [`FieldRegexp::field_not_regexp`]
-    type NrCond<I: FieldProxyImpl>: Condition<'rhs>;
+    fn field_regexp<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>;
 
     /// Compare the field to another value using `NOT REGEXP`
-    fn field_not_regexp<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Self::NrCond<I>;
+    fn field_not_regexp<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>;
 }
 
 /// Trait for field types to implement sql's `IN` comparison.
 ///
 /// **Read module notes, before using.**
 pub trait FieldIn<'rhs, Rhs, Any = ()>: FieldType {
-    /// Condition type returned from [`FieldIn::field_in`]
-    type InCond<I: FieldProxyImpl>: Condition<'rhs>;
-
     /// Compare the field to another value using `IN`
-    fn field_in<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Self::InCond<I>;
-
-    /// Condition type returned from [`FieldIn::field_not_in`]
-    type NiCond<I: FieldProxyImpl>: Condition<'rhs>;
+    fn field_in<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>;
 
     /// Compare the field to another value using `NOT IN`
-    fn field_not_in<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Self::NiCond<I>;
+    fn field_not_in<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>;
 }
 
 /// Trait for field types to implement postgresql's `ILIKE` comparison.
@@ -124,17 +85,11 @@ pub trait FieldIn<'rhs, Rhs, Any = ()>: FieldType {
 /// **Read module notes, before using.**
 #[cfg(feature = "postgres-only")]
 pub trait FieldILike<'rhs, Rhs, Any = ()>: FieldType {
-    /// Condition type returned from [`FieldILike::field_ilike`]
-    type IliCond<I: FieldProxyImpl>: Condition<'rhs>;
-
     /// Compare the field to another value using `LIKE`
-    fn field_ilike<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Self::IliCond<I>;
-
-    /// Condition type returned from [`FieldILike::field_not_ilike`]
-    type NilCond<I: FieldProxyImpl>: Condition<'rhs>;
+    fn field_ilike<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>;
 
     /// Compare the field to another value using `NOT LIKE`
-    fn field_not_ilike<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Self::NilCond<I>;
+    fn field_not_ilike<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>;
 }
 
 // TODO: null check, BETWEEN, IN
@@ -145,30 +100,15 @@ where
     T: FieldEq<'rhs, T>,
     I2: FieldProxyImpl<Field: Field<Type = T> + SingleColumnField>,
 {
-    type EqCond<I: FieldProxyImpl> = Binary<Column<I>, Column<I2>>;
-
-    fn field_equals<I: FieldProxyImpl>(
-        field: FieldProxy<I>,
-        value: FieldProxy<I2>,
-    ) -> Self::EqCond<I> {
-        Binary {
-            operator: BinaryOperator::Equals,
-            fst_arg: Column(field),
-            snd_arg: Column(value),
-        }
+    fn field_equals<I: FieldProxyImpl>(field: FieldProxy<I>, value: FieldProxy<I2>) -> Expr<'rhs> {
+        Expr::equals(Column(field).into(), Column(value).into())
     }
-
-    type NeCond<I: FieldProxyImpl> = Binary<Column<I>, Column<I2>>;
 
     fn field_not_equals<I: FieldProxyImpl>(
         field: FieldProxy<I>,
         value: FieldProxy<I2>,
-    ) -> Self::NeCond<I> {
-        Binary {
-            operator: BinaryOperator::NotEquals,
-            fst_arg: Column(field),
-            snd_arg: Column(value),
-        }
+    ) -> Expr<'rhs> {
+        Expr::not_equals(Column(field).into(), Column(value).into())
     }
 }
 
@@ -185,72 +125,48 @@ where
 macro_rules! impl_FieldOrd {
     ($lhs:ty, $rhs:ty, $into_value:expr) => {
         impl<'rhs> $crate::fields::traits::cmp::FieldOrd<'rhs, $rhs> for $lhs {
-            type LtCond<I: $crate::fields::proxy::FieldProxyImpl>
-                = $crate::conditions::Binary<
-                    $crate::conditions::Column<I>,
-                    $crate::conditions::Value<'rhs>,
-                >;
             fn field_less_than<I: $crate::fields::proxy::FieldProxyImpl>(
                 field: $crate::fields::proxy::FieldProxy<I>,
                 value: $rhs,
-            ) -> Self::LtCond<I> {
-                $crate::conditions::Binary {
-                    operator: $crate::conditions::BinaryOperator::Less,
-                    fst_arg: $crate::conditions::Column(field),
+            ) -> $crate::expr::Expr<'rhs> {
+                $crate::expr::Expr::less_than(
+                    $crate::conditions::Column(field),
                     #[allow(clippy::redundant_closure_call)] // clean way to pass code to a macro
-                    snd_arg: $into_value(value),
-                }
+                    $into_value(value),
+                )
             }
 
-            type LeCond<I: $crate::fields::proxy::FieldProxyImpl>
-                = $crate::conditions::Binary<
-                    $crate::conditions::Column<I>,
-                    $crate::conditions::Value<'rhs>,
-                >;
             fn field_less_equals<I: $crate::fields::proxy::FieldProxyImpl>(
                 field: $crate::fields::proxy::FieldProxy<I>,
                 value: $rhs,
-            ) -> Self::LeCond<I> {
-                $crate::conditions::Binary {
-                    operator: $crate::conditions::BinaryOperator::LessOrEquals,
-                    fst_arg: $crate::conditions::Column(field),
+            ) -> $crate::expr::Expr<'rhs> {
+                $crate::expr::Expr::less_equals(
+                    $crate::conditions::Column(field),
                     #[allow(clippy::redundant_closure_call)] // clean way to pass code to a macro
-                    snd_arg: $into_value(value),
-                }
+                    $into_value(value),
+                )
             }
 
-            type GtCond<I: $crate::fields::proxy::FieldProxyImpl>
-                = $crate::conditions::Binary<
-                    $crate::conditions::Column<I>,
-                    $crate::conditions::Value<'rhs>,
-                >;
             fn field_greater_than<I: $crate::fields::proxy::FieldProxyImpl>(
                 field: $crate::fields::proxy::FieldProxy<I>,
                 value: $rhs,
-            ) -> Self::GtCond<I> {
-                $crate::conditions::Binary {
-                    operator: $crate::conditions::BinaryOperator::Greater,
-                    fst_arg: $crate::conditions::Column(field),
+            ) -> $crate::expr::Expr<'rhs> {
+                $crate::expr::Expr::greater_than(
+                    $crate::conditions::Column(field),
                     #[allow(clippy::redundant_closure_call)] // clean way to pass code to a macro
-                    snd_arg: $into_value(value),
-                }
+                    $into_value(value),
+                )
             }
 
-            type GeCond<I: $crate::fields::proxy::FieldProxyImpl>
-                = $crate::conditions::Binary<
-                    $crate::conditions::Column<I>,
-                    $crate::conditions::Value<'rhs>,
-                >;
             fn field_greater_equals<I: $crate::fields::proxy::FieldProxyImpl>(
                 field: $crate::fields::proxy::FieldProxy<I>,
                 value: $rhs,
-            ) -> Self::GeCond<I> {
-                $crate::conditions::Binary {
-                    operator: $crate::conditions::BinaryOperator::GreaterOrEquals,
-                    fst_arg: $crate::conditions::Column(field),
+            ) -> $crate::expr::Expr<'rhs> {
+                $crate::expr::Expr::greater_equals(
+                    $crate::conditions::Column(field),
                     #[allow(clippy::redundant_closure_call)] // clean way to pass code to a macro
-                    snd_arg: $into_value(value),
-                }
+                    $into_value(value),
+                )
             }
         }
     };
@@ -262,51 +178,31 @@ where
     T: FieldOrd<'rhs, T>,
     I2: FieldProxyImpl<Field: Field<Type = T> + SingleColumnField>,
 {
-    type LtCond<I: FieldProxyImpl> = Binary<Column<I>, Column<I2>>;
     fn field_less_than<I: FieldProxyImpl>(
         field: FieldProxy<I>,
         value: FieldProxy<I2>,
-    ) -> Self::LtCond<I> {
-        Binary {
-            operator: BinaryOperator::Less,
-            fst_arg: Column(field),
-            snd_arg: Column(value),
-        }
+    ) -> Expr<'rhs> {
+        Expr::less_than(Column(field).into(), Column(value).into())
     }
 
-    type LeCond<I: FieldProxyImpl> = Binary<Column<I>, Column<I2>>;
     fn field_less_equals<I: FieldProxyImpl>(
         field: FieldProxy<I>,
         value: FieldProxy<I2>,
-    ) -> Self::LeCond<I> {
-        Binary {
-            operator: BinaryOperator::LessOrEquals,
-            fst_arg: Column(field),
-            snd_arg: Column(value),
-        }
+    ) -> Expr<'rhs> {
+        Expr::less_equals(Column(field).into(), Column(value).into())
     }
 
-    type GtCond<I: FieldProxyImpl> = Binary<Column<I>, Column<I2>>;
     fn field_greater_than<I: FieldProxyImpl>(
         field: FieldProxy<I>,
         value: FieldProxy<I2>,
-    ) -> Self::GtCond<I> {
-        Binary {
-            operator: BinaryOperator::Greater,
-            fst_arg: Column(field),
-            snd_arg: Column(value),
-        }
+    ) -> Expr<'rhs> {
+        Expr::greater_than(Column(field).into(), Column(value).into())
     }
 
-    type GeCond<I: FieldProxyImpl> = Binary<Column<I>, Column<I2>>;
     fn field_greater_equals<I: FieldProxyImpl>(
         field: FieldProxy<I>,
         value: FieldProxy<I2>,
-    ) -> Self::GeCond<I> {
-        Binary {
-            operator: BinaryOperator::GreaterOrEquals,
-            fst_arg: Column(field),
-            snd_arg: Column(value),
-        }
+    ) -> Expr<'rhs> {
+        Expr::greater_equals(Column(field).into(), Column(value).into())
     }
 }

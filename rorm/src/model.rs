@@ -2,7 +2,6 @@
 
 use rorm_declaration::imr;
 
-use crate::conditions::Binary;
 use crate::conditions::Column;
 use crate::conditions::Value;
 use crate::crud::selector::Selector;
@@ -58,10 +57,6 @@ pub trait Patch: Sized + 'static {
     /// Push the patch's condition values onto a [`Vec`]
     fn push_references<'a>(&'a self, values: &mut Vec<Value<'a>>);
 }
-
-/// The [Condition](crate::conditions::Condition) type returned by [Identifiable::as_condition]
-pub type PatchAsCondition<'a, P> =
-    Binary<Column<(<<P as Patch>::Model as Model>::Primary, <P as Patch>::Model)>, Value<'a>>;
 
 /// Trait implementing most database interactions for a struct.
 ///

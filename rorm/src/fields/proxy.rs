@@ -7,18 +7,13 @@ use std::mem::ManuallyDrop;
 use ipnetwork::IpNetwork;
 use rorm_db::sql::aggregation::SelectAggregator;
 
-#[cfg(feature = "postgres-only")]
-use crate::conditions::Binary;
-#[cfg(feature = "postgres-only")]
-use crate::conditions::BinaryOperator;
 use crate::conditions::Column;
-use crate::conditions::Unary;
-use crate::conditions::UnaryOperator;
 #[cfg(feature = "postgres-only")]
 use crate::conditions::Value;
 use crate::crud::selector::AggregatedColumn;
 use crate::crud::selector::PathedSelector;
 use crate::crud::selector::Selector;
+use crate::expr::Expr;
 use crate::fields::traits::FieldAvg;
 use crate::fields::traits::FieldColumns;
 use crate::fields::traits::FieldCount;
@@ -73,34 +68,25 @@ where
 
 impl<I: FieldProxyImpl> FieldProxy<I> {
     /// Checks if the column contains `None`
-    pub fn is_none<T>(self) -> Unary<Column<I>>
+    pub fn is_none<'a, T>(self) -> Expr<'a>
     where
         // This would have to be a trait for multi-column fields
         I::Field: SingleColumnField<Type = Option<T>>,
     {
-        Unary {
-            operator: UnaryOperator::IsNull,
-            fst_arg: Column(self),
-        }
+        Expr::is_none(Column(self).into())
     }
 
     /// Checks if the column contains `Some`
-    pub fn is_some<T>(self) -> Unary<Column<I>>
+    pub fn is_some<'a, T>(self) -> Expr<'a>
     where
         // This would have to be a trait for multi-column fields
         I::Field: SingleColumnField<Type = Option<T>>,
     {
-        Unary {
-            operator: UnaryOperator::IsNotNull,
-            fst_arg: Column(self),
-        }
+        Expr::is_some(Column(self).into())
     }
 
     /// Compare the field to another value using `==`
-    pub fn equals<'rhs, Rhs, Any>(
-        self,
-        rhs: Rhs,
-    ) -> <FieldType!(I) as FieldEq<'rhs, Rhs, Any>>::EqCond<I>
+    pub fn equals<'rhs, Rhs, Any>(self, rhs: Rhs) -> Expr<'rhs>
     where
         FieldType!(I): FieldEq<'rhs, Rhs, Any>,
     {
@@ -108,10 +94,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Compare the field to another value using `!=`
-    pub fn not_equals<'rhs, Rhs, Any>(
-        self,
-        rhs: Rhs,
-    ) -> <FieldType!(I) as FieldEq<'rhs, Rhs, Any>>::NeCond<I>
+    pub fn not_equals<'rhs, Rhs, Any>(self, rhs: Rhs) -> Expr<'rhs>
     where
         FieldType!(I): FieldEq<'rhs, Rhs, Any>,
     {
@@ -119,10 +102,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Check if the field's value is in a given list of values
-    pub fn r#in<'rhs, Rhs, Any>(
-        self,
-        rhs: Rhs,
-    ) -> <FieldType!(I) as FieldIn<'rhs, Rhs, Any>>::InCond<I>
+    pub fn r#in<'rhs, Rhs, Any>(self, rhs: Rhs) -> Expr<'rhs>
     where
         FieldType!(I): FieldIn<'rhs, Rhs, Any>,
     {
@@ -130,10 +110,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Check if the field's value is not in a given list of values
-    pub fn not_in<'rhs, Rhs, Any>(
-        self,
-        rhs: Rhs,
-    ) -> <FieldType!(I) as FieldIn<'rhs, Rhs, Any>>::NiCond<I>
+    pub fn not_in<'rhs, Rhs, Any>(self, rhs: Rhs) -> Expr<'rhs>
     where
         FieldType!(I): FieldIn<'rhs, Rhs, Any>,
     {
@@ -141,10 +118,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Compare the field to another value using `<`
-    pub fn less_than<'rhs, Rhs, Any>(
-        self,
-        rhs: Rhs,
-    ) -> <FieldType!(I) as FieldOrd<'rhs, Rhs, Any>>::LtCond<I>
+    pub fn less_than<'rhs, Rhs, Any>(self, rhs: Rhs) -> Expr<'rhs>
     where
         FieldType!(I): FieldOrd<'rhs, Rhs, Any>,
     {
@@ -152,10 +126,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Compare the field to another value using `<=`
-    pub fn less_equals<'rhs, Rhs, Any>(
-        self,
-        rhs: Rhs,
-    ) -> <FieldType!(I) as FieldOrd<'rhs, Rhs, Any>>::LeCond<I>
+    pub fn less_equals<'rhs, Rhs, Any>(self, rhs: Rhs) -> Expr<'rhs>
     where
         FieldType!(I): FieldOrd<'rhs, Rhs, Any>,
     {
@@ -163,10 +134,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Compare the field to another value using `<`
-    pub fn greater_than<'rhs, Rhs, Any>(
-        self,
-        rhs: Rhs,
-    ) -> <FieldType!(I) as FieldOrd<'rhs, Rhs, Any>>::GtCond<I>
+    pub fn greater_than<'rhs, Rhs, Any>(self, rhs: Rhs) -> Expr<'rhs>
     where
         FieldType!(I): FieldOrd<'rhs, Rhs, Any>,
     {
@@ -174,10 +142,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Compare the field to another value using `>=`
-    pub fn greater_equals<'rhs, Rhs, Any>(
-        self,
-        rhs: Rhs,
-    ) -> <FieldType!(I) as FieldOrd<'rhs, Rhs, Any>>::GeCond<I>
+    pub fn greater_equals<'rhs, Rhs, Any>(self, rhs: Rhs) -> Expr<'rhs>
     where
         FieldType!(I): FieldOrd<'rhs, Rhs, Any>,
     {
@@ -185,10 +150,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Compare the field to another value using `LIKE`
-    pub fn like<'rhs, Rhs, Any>(
-        self,
-        rhs: Rhs,
-    ) -> <FieldType!(I) as FieldLike<'rhs, Rhs, Any>>::LiCond<I>
+    pub fn like<'rhs, Rhs, Any>(self, rhs: Rhs) -> Expr<'rhs>
     where
         FieldType!(I): FieldLike<'rhs, Rhs, Any>,
     {
@@ -196,10 +158,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Compare the field to another value using `NOT LIKE`
-    pub fn not_like<'rhs, Rhs, Any>(
-        self,
-        rhs: Rhs,
-    ) -> <FieldType!(I) as FieldLike<'rhs, Rhs, Any>>::NlCond<I>
+    pub fn not_like<'rhs, Rhs, Any>(self, rhs: Rhs) -> Expr<'rhs>
     where
         FieldType!(I): FieldLike<'rhs, Rhs, Any>,
     {
@@ -207,10 +166,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Uses `LIKE` to check whether the field contains the string `rhs`
-    pub fn contains<'rhs, Any>(
-        self,
-        rhs: &str,
-    ) -> <FieldType!(I) as FieldLike<'rhs, String, Any>>::LiCond<I>
+    pub fn contains<'rhs, Any>(self, rhs: &str) -> Expr<'rhs>
     where
         FieldType!(I): FieldLike<'rhs, String, Any>,
     {
@@ -218,10 +174,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Uses `LIKE` to check whether the field starts with the string `rhs`
-    pub fn starts_with<'rhs, Any>(
-        self,
-        rhs: &str,
-    ) -> <FieldType!(I) as FieldLike<'rhs, String, Any>>::LiCond<I>
+    pub fn starts_with<'rhs, Any>(self, rhs: &str) -> Expr<'rhs>
     where
         FieldType!(I): FieldLike<'rhs, String, Any>,
     {
@@ -229,10 +182,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Uses `LIKE` to check whether the field ends with the string `rhs`
-    pub fn ends_with<'rhs, Any>(
-        self,
-        rhs: &str,
-    ) -> <FieldType!(I) as FieldLike<'rhs, String, Any>>::LiCond<I>
+    pub fn ends_with<'rhs, Any>(self, rhs: &str) -> Expr<'rhs>
     where
         FieldType!(I): FieldLike<'rhs, String, Any>,
     {
@@ -240,10 +190,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Compare the field to another value using `>=`
-    pub fn regexp<'rhs, Rhs: 'rhs, Any>(
-        self,
-        rhs: Rhs,
-    ) -> <FieldType!(I) as FieldRegexp<'rhs, Rhs, Any>>::ReCond<I>
+    pub fn regexp<'rhs, Rhs: 'rhs, Any>(self, rhs: Rhs) -> Expr<'rhs>
     where
         FieldType!(I): FieldRegexp<'rhs, Rhs, Any>,
     {
@@ -251,10 +198,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Compare the field to another value using `>=`
-    pub fn not_regexp<'rhs, Rhs: 'rhs, Any>(
-        self,
-        rhs: Rhs,
-    ) -> <FieldType!(I) as FieldRegexp<'rhs, Rhs, Any>>::NrCond<I>
+    pub fn not_regexp<'rhs, Rhs: 'rhs, Any>(self, rhs: Rhs) -> Expr<'rhs>
     where
         FieldType!(I): FieldRegexp<'rhs, Rhs, Any>,
     {

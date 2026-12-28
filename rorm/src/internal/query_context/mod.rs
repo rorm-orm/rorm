@@ -16,7 +16,6 @@ use tracing::trace_span;
 use tracing::Span;
 
 use crate::conditions::BinaryOperator;
-use crate::conditions::Condition;
 use crate::conditions::Value;
 use crate::crud::selector::AggregatedColumn;
 use crate::expr::ColumnOrValue;
@@ -134,31 +133,6 @@ impl<'v> QueryContext<'v> {
 
         self.span
             .in_scope(|| trace!(index, "QueryContext::select_count_all"));
-
-        index
-    }
-
-    /// Adds a condition to the query context and returns its index
-    /// which can be used to retrieve it `rorm-sql` representation.
-    ///
-    /// (Use the index with [`QueryContext::get_condition`])
-    pub fn add_condition(&mut self, condition: &(impl Condition<'v> + ?Sized)) -> usize {
-        condition.build(ConditionBuilder {
-            context: self,
-            only_accept_paths: true,
-        });
-        let index = self.conditions.len();
-        condition.build(ConditionBuilder {
-            context: self,
-            only_accept_paths: false,
-        });
-        self.span.in_scope(|| {
-            trace!(
-                condition = ?self.conditions.get(index..),
-                index,
-                "QueryContext::add_condition"
-            )
-        });
 
         index
     }
@@ -411,57 +385,6 @@ impl QueryContext<'_> {
 
     pub(crate) fn get_join_alias(&self, path_id: &PathId) -> String {
         self.join_aliases.get(path_id).unwrap().clone()
-    }
-}
-
-/// A [`&mut QueryContext`] with restricted API which is passed to [`Condition::build`]
-pub struct ConditionBuilder<'r, 'v> {
-    context: &'r mut QueryContext<'v>,
-    only_accept_paths: bool,
-}
-
-impl<'v> ConditionBuilder<'_, 'v> {
-    pub(crate) fn reborrow<'r>(&'r mut self) -> ConditionBuilder<'r, 'v> {
-        ConditionBuilder::<'r, 'v> {
-            context: &mut *self.context,
-            only_accept_paths: self.only_accept_paths,
-        }
-    }
-
-    pub(crate) fn push_condition(&mut self, condition: FlatCondition) -> usize {
-        if self.only_accept_paths {
-            return usize::MAX;
-        }
-
-        let index = self.context.conditions.len();
-        self.context.conditions.push(condition);
-        index
-    }
-
-    pub(crate) fn pop_condition(&mut self) {
-        if self.only_accept_paths {
-            return;
-        }
-
-        self.context.conditions.pop();
-    }
-
-    pub(crate) fn len_condition(&mut self) -> usize {
-        self.context.conditions.len()
-    }
-
-    pub(crate) fn push_value(&mut self, value: Value<'v>) -> usize {
-        if self.only_accept_paths {
-            return usize::MAX;
-        }
-
-        let index = self.context.values.len();
-        self.context.values.push(value);
-        index
-    }
-
-    pub(crate) fn add_path<P: Path>(&mut self) -> PathId {
-        P::add_to_context(self.context)
     }
 }
 

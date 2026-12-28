@@ -2,17 +2,10 @@ use rorm_db::row::RowError;
 use rorm_db::sql::value::NullType;
 use rorm_db::Row;
 
-use crate::and;
-use crate::conditions::Binary;
-use crate::conditions::BinaryOperator;
 use crate::conditions::Column;
-use crate::conditions::Condition;
-use crate::conditions::In;
-use crate::conditions::InOperator;
-use crate::conditions::Unary;
-use crate::conditions::UnaryOperator;
 use crate::conditions::Value;
 use crate::const_fn;
+use crate::expr::Expr;
 use crate::fields::proxy::FieldProxy;
 use crate::fields::proxy::FieldProxyImpl;
 use crate::fields::traits::into_value::IntoValue;
@@ -29,42 +22,33 @@ use crate::fields::traits::FieldType;
 use crate::fields::utils::const_fn::ConstFn;
 use crate::fields::utils::const_fn::Contains;
 use crate::internal::hmr::annotations::Annotations;
-use crate::internal::query_context::ConditionBuilder;
-use crate::or;
 
 impl<'rhs, T, Rhs: 'rhs, Any> FieldEq<'rhs, Option<Rhs>, private::OptionFieldEq<Any>> for Option<T>
 where
     T: FieldType<Columns = Array<1>>,
     T: FieldEq<'rhs, Rhs, Any>,
 {
-    type EqCond<I: FieldProxyImpl> =
-        OptionFieldEqCond<I, <T as FieldEq<'rhs, Rhs, Any>>::EqCond<I>>;
-
-    fn field_equals<I: FieldProxyImpl>(
-        field: FieldProxy<I>,
-        value: Option<Rhs>,
-    ) -> Self::EqCond<I> {
-        OptionFieldEqCond {
-            not: false,
-            // where clause required `T` to be a single column field
-            column: field,
-            value: value.map(|value| <T as FieldEq<'rhs, Rhs, Any>>::field_equals(field, value)),
+    fn field_equals<I: FieldProxyImpl>(field: FieldProxy<I>, value: Option<Rhs>) -> Expr<'rhs> {
+        if let Some(value) = value {
+            Expr::and([
+                Expr::is_some(Column(field).into()),
+                <T as FieldEq<'rhs, Rhs, Any>>::field_equals(field, value),
+            ])
+            .unwrap()
+        } else {
+            Expr::is_none(Column(field).into())
         }
     }
 
-    type NeCond<I: FieldProxyImpl> =
-        OptionFieldEqCond<I, <T as FieldEq<'rhs, Rhs, Any>>::NeCond<I>>;
-
-    fn field_not_equals<I: FieldProxyImpl>(
-        field: FieldProxy<I>,
-        value: Option<Rhs>,
-    ) -> Self::NeCond<I> {
-        OptionFieldEqCond {
-            not: true,
-            // where clause required `T` to be a single column field
-            column: field,
-            value: value
-                .map(|value| <T as FieldEq<'rhs, Rhs, Any>>::field_not_equals(field, value)),
+    fn field_not_equals<I: FieldProxyImpl>(field: FieldProxy<I>, value: Option<Rhs>) -> Expr<'rhs> {
+        if let Some(value) = value {
+            Expr::or([
+                Expr::is_none(Column(field).into()),
+                <T as FieldEq<'rhs, Rhs, Any>>::field_not_equals(field, value),
+            ])
+            .unwrap()
+        } else {
+            Expr::is_some(Column(field).into())
         }
     }
 }
@@ -75,24 +59,18 @@ where
     Rhs::Item: IntoValue<'rhs>,
     T: SimpleFieldIn<Rhs::Item> + FieldType,
 {
-    type InCond<I: FieldProxyImpl> = In<Column<I>, Value<'rhs>>;
-
-    fn field_in<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Self::InCond<I> {
-        In {
-            operator: InOperator::In,
-            fst_arg: Column(field),
-            snd_arg: value.into_iter().map(IntoValue::into_value).collect(),
-        }
+    fn field_in<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs> {
+        let args = value
+            .into_iter()
+            .map(|x| Expr::equals(Column(field).into(), x.into_value().into()));
+        Expr::or(args).unwrap_or(Expr::FALSE)
     }
 
-    type NiCond<I: FieldProxyImpl> = In<Column<I>, Value<'rhs>>;
-
-    fn field_not_in<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Self::NiCond<I> {
-        In {
-            operator: InOperator::NotIn,
-            fst_arg: Column(field),
-            snd_arg: value.into_iter().map(IntoValue::into_value).collect(),
-        }
+    fn field_not_in<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs> {
+        let args = value
+            .into_iter()
+            .map(|x| Expr::not_equals(Column(field).into(), x.into_value().into()));
+        Expr::and(args).unwrap_or(Expr::TRUE)
     }
 }
 
@@ -101,60 +79,53 @@ where
     Rhs: IntoValue<'rhs>,
     T: SimpleFieldOrd<Rhs> + FieldType<Columns = Array<1>>,
 {
-    type LtCond<I: FieldProxyImpl> = Binary<Column<I>, Value<'rhs>>;
-    fn field_less_than<I: FieldProxyImpl>(
-        field: FieldProxy<I>,
-        value: Option<Rhs>,
-    ) -> Self::LtCond<I> {
-        Binary {
-            operator: BinaryOperator::Less,
-            fst_arg: Column(field),
-            snd_arg: value
+    fn field_less_than<I: FieldProxyImpl>(field: FieldProxy<I>, value: Option<Rhs>) -> Expr<'rhs> {
+        Expr::less_than(
+            Column(field).into(),
+            value
                 .map(IntoValue::into_value)
-                .unwrap_or(Value::Null(T::NULL[0])),
-        }
+                .unwrap_or(Value::Null(T::NULL[0]))
+                .into(),
+        )
     }
 
-    type LeCond<I: FieldProxyImpl> = Binary<Column<I>, Value<'rhs>>;
     fn field_less_equals<I: FieldProxyImpl>(
         field: FieldProxy<I>,
         value: Option<Rhs>,
-    ) -> Self::LeCond<I> {
-        Binary {
-            operator: BinaryOperator::LessOrEquals,
-            fst_arg: Column(field),
-            snd_arg: value
+    ) -> Expr<'rhs> {
+        Expr::less_equals(
+            Column(field).into(),
+            value
                 .map(IntoValue::into_value)
-                .unwrap_or(Value::Null(T::NULL[0])),
-        }
+                .unwrap_or(Value::Null(T::NULL[0]))
+                .into(),
+        )
     }
 
-    type GtCond<I: FieldProxyImpl> = Binary<Column<I>, Value<'rhs>>;
     fn field_greater_than<I: FieldProxyImpl>(
         field: FieldProxy<I>,
         value: Option<Rhs>,
-    ) -> Self::GtCond<I> {
-        Binary {
-            operator: BinaryOperator::Greater,
-            fst_arg: Column(field),
-            snd_arg: value
+    ) -> Expr<'rhs> {
+        Expr::greater_than(
+            Column(field).into(),
+            value
                 .map(IntoValue::into_value)
-                .unwrap_or(Value::Null(T::NULL[0])),
-        }
+                .unwrap_or(Value::Null(T::NULL[0]))
+                .into(),
+        )
     }
 
-    type GeCond<I: FieldProxyImpl> = Binary<Column<I>, Value<'rhs>>;
     fn field_greater_equals<I: FieldProxyImpl>(
         field: FieldProxy<I>,
         value: Option<Rhs>,
-    ) -> Self::GeCond<I> {
-        Binary {
-            operator: BinaryOperator::GreaterOrEquals,
-            fst_arg: Column(field),
-            snd_arg: value
+    ) -> Expr<'rhs> {
+        Expr::greater_equals(
+            Column(field).into(),
+            value
                 .map(IntoValue::into_value)
-                .unwrap_or(Value::Null(T::NULL[0])),
-        }
+                .unwrap_or(Value::Null(T::NULL[0]))
+                .into(),
+        )
     }
 }
 
@@ -164,95 +135,27 @@ where
     T: FieldType<Columns = Array<1>>,
     T: FieldLike<'rhs, Rhs, Any>,
 {
-    type LiCond<I: FieldProxyImpl> =
-        OptionFieldEqCond<I, <T as FieldLike<'rhs, Rhs, Any>>::LiCond<I>>;
-
-    fn field_like<I: FieldProxyImpl>(field: FieldProxy<I>, value: Option<Rhs>) -> Self::LiCond<I> {
-        OptionFieldEqCond {
-            not: false,
-            // where clause required `T` to be a single column field
-            column: field,
-            value: value.map(|value| <T as FieldLike<'rhs, Rhs, Any>>::field_like(field, value)),
-        }
-    }
-
-    type NlCond<I: FieldProxyImpl> =
-        OptionFieldEqCond<I, <T as FieldLike<'rhs, Rhs, Any>>::NlCond<I>>;
-
-    fn field_not_like<I: FieldProxyImpl>(
-        field: FieldProxy<I>,
-        value: Option<Rhs>,
-    ) -> Self::NlCond<I> {
-        OptionFieldEqCond {
-            not: true,
-            // where clause required `T` to be a single column field
-            column: field,
-            value: value
-                .map(|value| <T as FieldLike<'rhs, Rhs, Any>>::field_not_like(field, value)),
-        }
-    }
-}
-
-/// Condition produced by `Option<T>`'s [`FieldEq`] (and c[`FieldLike`]) implementation
-///
-/// It wraps an optional condition produced by `T`'s `FieldEq` implementation.
-///
-/// On `None` it will emit a `IS NULL` (or `IS NOT NULL`) check.
-/// On `Some` it will use `T`'s condition after checking for `NULL` explicitly
-/// instead of hoping `T` to do the right thing with `NULL`.
-pub struct OptionFieldEqCond<I, C> {
-    /// Is the equality check negated?
-    not: bool,
-
-    /// The column to check
-    ///
-    /// This MUST be a column i.e. a single column field.
-    /// This is enforced by an extra where bound in `Option<T>`'s implementation.
-    column: FieldProxy<I>,
-
-    /// The condition produced by `T` or `None` if the right hand side was `None`.
-    value: Option<C>,
-}
-impl<'a, I, C> Condition<'a> for OptionFieldEqCond<I, C>
-where
-    I: FieldProxyImpl,
-    C: Condition<'a>,
-{
-    fn build(&self, builder: ConditionBuilder<'_, 'a>) {
-        if !self.not {
-            // equals
-            match &self.value {
-                None => Unary {
-                    operator: UnaryOperator::IsNull,
-                    fst_arg: Column(self.column),
-                }
-                .build(builder),
-                Some(condition) => and![
-                    Unary {
-                        operator: UnaryOperator::IsNotNull,
-                        fst_arg: Column(self.column),
-                    },
-                    condition
-                ]
-                .build(builder),
-            }
+    fn field_like<I: FieldProxyImpl>(field: FieldProxy<I>, value: Option<Rhs>) -> Expr<'rhs> {
+        if let Some(value) = value {
+            Expr::and([
+                Expr::is_some(Column(field).into()),
+                <T as FieldLike<'rhs, Rhs, Any>>::field_like(field, value),
+            ])
+            .unwrap()
         } else {
-            // no equals
-            match &self.value {
-                None => Unary {
-                    operator: UnaryOperator::IsNotNull,
-                    fst_arg: Column(self.column),
-                }
-                .build(builder),
-                Some(condition) => or![
-                    Unary {
-                        operator: UnaryOperator::IsNull,
-                        fst_arg: Column(self.column),
-                    },
-                    condition
-                ]
-                .build(builder),
-            }
+            Expr::is_none(Column(field).into())
+        }
+    }
+
+    fn field_not_like<I: FieldProxyImpl>(field: FieldProxy<I>, value: Option<Rhs>) -> Expr<'rhs> {
+        if let Some(value) = value {
+            Expr::or([
+                Expr::is_none(Column(field).into()),
+                <T as FieldLike<'rhs, Rhs, Any>>::field_not_like(field, value),
+            ])
+            .unwrap()
+        } else {
+            Expr::is_some(Column(field).into())
         }
     }
 }
