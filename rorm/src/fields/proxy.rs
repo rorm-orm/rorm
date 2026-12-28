@@ -7,7 +7,6 @@ use std::mem::ManuallyDrop;
 use ipnetwork::IpNetwork;
 use rorm_db::sql::aggregation::SelectAggregator;
 
-use crate::conditions::Column;
 #[cfg(feature = "postgres-only")]
 use crate::conditions::Value;
 use crate::crud::selector::AggregatedColumn;
@@ -73,7 +72,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
         // This would have to be a trait for multi-column fields
         I::Field: SingleColumnField<Type = Option<T>>,
     {
-        Expr::is_none(Column(self).into())
+        Expr::is_none(self.into())
     }
 
     /// Checks if the column contains `Some`
@@ -82,7 +81,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
         // This would have to be a trait for multi-column fields
         I::Field: SingleColumnField<Type = Option<T>>,
     {
-        Expr::is_some(Column(self).into())
+        Expr::is_some(self.into())
     }
 
     /// Compare the field to another value using `==`
@@ -353,7 +352,7 @@ where
     pub fn net_contained_in(self, rhs: IpNetwork) -> Binary<Column<I>, Value<'a>> {
         Binary {
             operator: BinaryOperator::Contained,
-            fst_arg: Column(self),
+            fst_arg: self,
             snd_arg: Value::IpNetwork(rhs),
         }
     }
@@ -362,7 +361,7 @@ where
     pub fn net_contained_in_or_equals(self, rhs: IpNetwork) -> Binary<Column<I>, Value<'a>> {
         Binary {
             operator: BinaryOperator::ContainedOrEquals,
-            fst_arg: Column(self),
+            fst_arg: self,
             snd_arg: Value::IpNetwork(rhs),
         }
     }
@@ -371,7 +370,7 @@ where
     pub fn net_contains(self, rhs: IpNetwork) -> Binary<Column<I>, Value<'a>> {
         Binary {
             operator: BinaryOperator::Contains,
-            fst_arg: Column(self),
+            fst_arg: self,
             snd_arg: Value::IpNetwork(rhs),
         }
     }
@@ -380,7 +379,7 @@ where
     pub fn net_contains_or_equals(self, rhs: IpNetwork) -> Binary<Column<I>, Value<'a>> {
         Binary {
             operator: BinaryOperator::ContainsOrEquals,
-            fst_arg: Column(self),
+            fst_arg: self,
             snd_arg: Value::IpNetwork(rhs),
         }
     }

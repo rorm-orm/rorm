@@ -2,7 +2,6 @@
 
 use rorm_declaration::imr;
 
-use crate::conditions::Column;
 use crate::conditions::Value;
 use crate::crud::selector::Selector;
 use crate::expr::Expr;
@@ -139,10 +138,10 @@ pub trait Identifiable: Patch {
     /// which only applies to this instance by comparing the primary key.
     fn as_condition(&self) -> Expr<'_> {
         Expr::equals(
-            Column(proxy::new::<(
+            proxy::new::<(
                 <<Self as Patch>::Model as Model>::Primary,
                 <Self as Patch>::Model,
-            )>())
+            )>()
             .into(),
             <Self::Model as Model>::Primary::type_as_value(self.get_primary_key()).into(),
         )

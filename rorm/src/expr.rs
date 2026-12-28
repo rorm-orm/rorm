@@ -8,8 +8,8 @@ use rorm_db::sql::expr::TernaryOperator;
 use rorm_db::sql::expr::UnaryOperator;
 
 use crate::conditions::BinaryOperator;
-use crate::conditions::Column;
 use crate::conditions::Value;
+use crate::fields::proxy::FieldProxy;
 use crate::fields::proxy::FieldProxyImpl;
 use crate::fields::utils::column_name::ColumnName;
 use crate::internal::field::Field;
@@ -132,8 +132,8 @@ impl Expr<'_> {
     }
 }
 
-impl<'a, I: FieldProxyImpl> From<Column<I>> for Expr<'a> {
-    fn from(value: Column<I>) -> Self {
+impl<'a, I: FieldProxyImpl> From<FieldProxy<I>> for Expr<'a> {
+    fn from(value: FieldProxy<I>) -> Self {
         Self {
             sql: sql::Expr::Leaf(value.into()),
         }
@@ -163,8 +163,8 @@ impl<'a> From<Value<'a>> for ColumnOrValue<'a> {
     }
 }
 
-impl<'a, I: FieldProxyImpl> From<Column<I>> for ColumnOrValue<'a> {
-    fn from(_value: Column<I>) -> Self {
+impl<'a, I: FieldProxyImpl> From<FieldProxy<I>> for ColumnOrValue<'a> {
+    fn from(_value: FieldProxy<I>) -> Self {
         Self::Column(ExprColumn {
             name: &<I::Field as Field>::NAME,
             path_id: |ctx| <I::Path as Path>::add_to_context(ctx),

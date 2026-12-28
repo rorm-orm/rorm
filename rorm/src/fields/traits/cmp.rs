@@ -12,7 +12,6 @@
 //!   matches the type the trait is implemented on. This isn't enforced using trait bounds (yet?) to reduce complexity.
 
 use super::FieldType;
-use crate::conditions::Column;
 use crate::expr::Expr;
 use crate::fields::proxy::FieldProxy;
 use crate::fields::proxy::FieldProxyImpl;
@@ -101,14 +100,14 @@ where
     I2: FieldProxyImpl<Field: Field<Type = T> + SingleColumnField>,
 {
     fn field_equals<I: FieldProxyImpl>(field: FieldProxy<I>, value: FieldProxy<I2>) -> Expr<'rhs> {
-        Expr::equals(Column(field).into(), Column(value).into())
+        Expr::equals(field.into(), value.into())
     }
 
     fn field_not_equals<I: FieldProxyImpl>(
         field: FieldProxy<I>,
         value: FieldProxy<I2>,
     ) -> Expr<'rhs> {
-        Expr::not_equals(Column(field).into(), Column(value).into())
+        Expr::not_equals(field.into(), value.into())
     }
 }
 
@@ -130,7 +129,7 @@ macro_rules! impl_FieldOrd {
                 value: $rhs,
             ) -> $crate::expr::Expr<'rhs> {
                 $crate::expr::Expr::less_than(
-                    $crate::conditions::Column(field),
+                    field.into(),
                     #[allow(clippy::redundant_closure_call)] // clean way to pass code to a macro
                     $into_value(value),
                 )
@@ -141,7 +140,7 @@ macro_rules! impl_FieldOrd {
                 value: $rhs,
             ) -> $crate::expr::Expr<'rhs> {
                 $crate::expr::Expr::less_equals(
-                    $crate::conditions::Column(field),
+                    field.into(),
                     #[allow(clippy::redundant_closure_call)] // clean way to pass code to a macro
                     $into_value(value),
                 )
@@ -152,7 +151,7 @@ macro_rules! impl_FieldOrd {
                 value: $rhs,
             ) -> $crate::expr::Expr<'rhs> {
                 $crate::expr::Expr::greater_than(
-                    $crate::conditions::Column(field),
+                    field.into(),
                     #[allow(clippy::redundant_closure_call)] // clean way to pass code to a macro
                     $into_value(value),
                 )
@@ -163,7 +162,7 @@ macro_rules! impl_FieldOrd {
                 value: $rhs,
             ) -> $crate::expr::Expr<'rhs> {
                 $crate::expr::Expr::greater_equals(
-                    $crate::conditions::Column(field),
+                    field.into(),
                     #[allow(clippy::redundant_closure_call)] // clean way to pass code to a macro
                     $into_value(value),
                 )
@@ -182,27 +181,27 @@ where
         field: FieldProxy<I>,
         value: FieldProxy<I2>,
     ) -> Expr<'rhs> {
-        Expr::less_than(Column(field).into(), Column(value).into())
+        Expr::less_than(field.into(), value.into())
     }
 
     fn field_less_equals<I: FieldProxyImpl>(
         field: FieldProxy<I>,
         value: FieldProxy<I2>,
     ) -> Expr<'rhs> {
-        Expr::less_equals(Column(field).into(), Column(value).into())
+        Expr::less_equals(field.into(), value.into())
     }
 
     fn field_greater_than<I: FieldProxyImpl>(
         field: FieldProxy<I>,
         value: FieldProxy<I2>,
     ) -> Expr<'rhs> {
-        Expr::greater_than(Column(field).into(), Column(value).into())
+        Expr::greater_than(field.into(), value.into())
     }
 
     fn field_greater_equals<I: FieldProxyImpl>(
         field: FieldProxy<I>,
         value: FieldProxy<I2>,
     ) -> Expr<'rhs> {
-        Expr::greater_equals(Column(field).into(), Column(value).into())
+        Expr::greater_equals(field.into(), value.into())
     }
 }

@@ -5,7 +5,6 @@ use std::hash::Hasher;
 
 use rorm_db::Executor;
 
-use crate::conditions::Column;
 use crate::crud::selector::Selector;
 use crate::expr::Expr;
 use crate::fields::proxy;
@@ -51,7 +50,7 @@ impl<FF: SingleColumnField> CascadingForeignModelByField<FF> {
     /// Constructs a condition to query the associated model
     pub fn as_condition(&self) -> Expr<'_> {
         Expr::equals(
-            Column(proxy::new::<(FF, FF::Model)>()).into(),
+            proxy::new::<(FF, FF::Model)>().into(),
             FF::type_as_value(&self.0).into(),
         )
     }
@@ -62,7 +61,7 @@ impl<FF: SingleColumnField> CascadingForeignModelByField<FF> {
         FF::Type: 'a,
     {
         Expr::equals(
-            Column(proxy::new::<(FF, FF::Model)>()).into(),
+            proxy::new::<(FF, FF::Model)>().into(),
             FF::type_into_value(self.0).into(),
         )
     }

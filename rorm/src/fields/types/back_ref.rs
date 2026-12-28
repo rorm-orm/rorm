@@ -12,7 +12,6 @@ use rorm_db::sql::value::NullType;
 use rorm_db::Error;
 use rorm_db::Row;
 
-use crate::conditions::Column;
 use crate::conditions::Value;
 use crate::crud::query::query;
 use crate::expr::Expr;
@@ -88,7 +87,7 @@ where
         BRP: GetField<foreign_model::RF<FMF>>,
     {
         Expr::equals(
-            Column(proxy::new::<(FMF, FMF::Model)>()).into(),
+            proxy::new::<(FMF, FMF::Model)>().into(),
             foreign_model::RF::<FMF>::type_as_value(patch.borrow_field()).into(),
         )
     }

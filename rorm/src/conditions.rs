@@ -9,9 +9,6 @@ pub use rorm_db::sql::expr::TernaryOperator;
 pub use rorm_db::sql::expr::UnaryOperator;
 use rorm_db::sql::value;
 
-use crate::fields::proxy::FieldProxy;
-use crate::fields::proxy::FieldProxyImpl;
-
 /// A value
 ///
 /// However unlike rorm-sql's Value, this does not include an ident.
@@ -245,7 +242,3 @@ impl Value<'_> {
         }
     }
 }
-
-/// A column name
-#[derive(Copy, Clone)]
-pub struct Column<I: FieldProxyImpl>(pub FieldProxy<I>);

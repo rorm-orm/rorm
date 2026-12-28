@@ -2,7 +2,6 @@ use rorm_db::row::RowError;
 use rorm_db::sql::value::NullType;
 use rorm_db::Row;
 
-use crate::conditions::Column;
 use crate::conditions::Value;
 use crate::const_fn;
 use crate::expr::Expr;
@@ -31,24 +30,24 @@ where
     fn field_equals<I: FieldProxyImpl>(field: FieldProxy<I>, value: Option<Rhs>) -> Expr<'rhs> {
         if let Some(value) = value {
             Expr::and([
-                Expr::is_some(Column(field).into()),
+                Expr::is_some(field.into()),
                 <T as FieldEq<'rhs, Rhs, Any>>::field_equals(field, value),
             ])
             .unwrap()
         } else {
-            Expr::is_none(Column(field).into())
+            Expr::is_none(field.into())
         }
     }
 
     fn field_not_equals<I: FieldProxyImpl>(field: FieldProxy<I>, value: Option<Rhs>) -> Expr<'rhs> {
         if let Some(value) = value {
             Expr::or([
-                Expr::is_none(Column(field).into()),
+                Expr::is_none(field.into()),
                 <T as FieldEq<'rhs, Rhs, Any>>::field_not_equals(field, value),
             ])
             .unwrap()
         } else {
-            Expr::is_some(Column(field).into())
+            Expr::is_some(field.into())
         }
     }
 }
@@ -62,14 +61,14 @@ where
     fn field_in<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs> {
         let args = value
             .into_iter()
-            .map(|x| Expr::equals(Column(field).into(), x.into_value().into()));
+            .map(|x| Expr::equals(field.into(), x.into_value().into()));
         Expr::or(args).unwrap_or(Expr::FALSE)
     }
 
     fn field_not_in<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs> {
         let args = value
             .into_iter()
-            .map(|x| Expr::not_equals(Column(field).into(), x.into_value().into()));
+            .map(|x| Expr::not_equals(field.into(), x.into_value().into()));
         Expr::and(args).unwrap_or(Expr::TRUE)
     }
 }
@@ -81,7 +80,7 @@ where
 {
     fn field_less_than<I: FieldProxyImpl>(field: FieldProxy<I>, value: Option<Rhs>) -> Expr<'rhs> {
         Expr::less_than(
-            Column(field).into(),
+            field.into(),
             value
                 .map(IntoValue::into_value)
                 .unwrap_or(Value::Null(T::NULL[0]))
@@ -94,7 +93,7 @@ where
         value: Option<Rhs>,
     ) -> Expr<'rhs> {
         Expr::less_equals(
-            Column(field).into(),
+            field.into(),
             value
                 .map(IntoValue::into_value)
                 .unwrap_or(Value::Null(T::NULL[0]))
@@ -107,7 +106,7 @@ where
         value: Option<Rhs>,
     ) -> Expr<'rhs> {
         Expr::greater_than(
-            Column(field).into(),
+            field.into(),
             value
                 .map(IntoValue::into_value)
                 .unwrap_or(Value::Null(T::NULL[0]))
@@ -120,7 +119,7 @@ where
         value: Option<Rhs>,
     ) -> Expr<'rhs> {
         Expr::greater_equals(
-            Column(field).into(),
+            field.into(),
             value
                 .map(IntoValue::into_value)
                 .unwrap_or(Value::Null(T::NULL[0]))
@@ -138,24 +137,24 @@ where
     fn field_like<I: FieldProxyImpl>(field: FieldProxy<I>, value: Option<Rhs>) -> Expr<'rhs> {
         if let Some(value) = value {
             Expr::and([
-                Expr::is_some(Column(field).into()),
+                Expr::is_some(field.into()),
                 <T as FieldLike<'rhs, Rhs, Any>>::field_like(field, value),
             ])
             .unwrap()
         } else {
-            Expr::is_none(Column(field).into())
+            Expr::is_none(field.into())
         }
     }
 
     fn field_not_like<I: FieldProxyImpl>(field: FieldProxy<I>, value: Option<Rhs>) -> Expr<'rhs> {
         if let Some(value) = value {
             Expr::or([
-                Expr::is_none(Column(field).into()),
+                Expr::is_none(field.into()),
                 <T as FieldLike<'rhs, Rhs, Any>>::field_not_like(field, value),
             ])
             .unwrap()
         } else {
-            Expr::is_some(Column(field).into())
+            Expr::is_some(field.into())
         }
     }
 }
