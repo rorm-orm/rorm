@@ -18,6 +18,7 @@ pub use collections::StaticCollection;
 pub use r#in::In;
 pub use r#in::InOperator;
 
+use crate::expr::Expr;
 use crate::fields::proxy::FieldProxy;
 use crate::fields::proxy::FieldProxyImpl;
 use crate::internal::field::Field;

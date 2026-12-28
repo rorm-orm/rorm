@@ -7,12 +7,10 @@ use std::hash::Hasher;
 
 use rorm_db::Executor;
 
-use crate::conditions::Binary;
-use crate::conditions::BinaryOperator;
 use crate::conditions::Column;
-use crate::conditions::Condition;
 use crate::crud::query::query;
 use crate::crud::selector::Selector;
+use crate::expr::Expr;
 use crate::fields::proxy;
 use crate::internal::field::SingleColumnField;
 use crate::model::Model;
@@ -49,24 +47,22 @@ impl<FF: SingleColumnField> ForeignModelByField<FF> {
     }
 
     /// Constructs a condition to query the associated model
-    pub fn as_condition(&self) -> impl Condition<'_> {
-        Binary {
-            operator: BinaryOperator::Equals,
-            fst_arg: Column(proxy::new::<(FF, FF::Model)>()),
-            snd_arg: FF::type_as_value(&self.0),
-        }
+    pub fn as_condition(&self) -> Expr<'_> {
+        Expr::equals(
+            Column(proxy::new::<(FF, FF::Model)>()).into(),
+            FF::type_as_value(&self.0).into(),
+        )
     }
 
     /// Constructs a condition to query the associated model
-    pub fn into_condition<'a>(self) -> impl Condition<'a>
+    pub fn into_condition<'a>(self) -> Expr<'a>
     where
         FF::Type: 'a,
     {
-        Binary {
-            operator: BinaryOperator::Equals,
-            fst_arg: Column(proxy::new::<(FF, FF::Model)>()),
-            snd_arg: FF::type_into_value(self.0),
-        }
+        Expr::equals(
+            Column(proxy::new::<(FF, FF::Model)>()).into(),
+            FF::type_into_value(self.0).into(),
+        )
     }
 }
 

@@ -191,7 +191,10 @@ where
         let _check = Self::CHECK;
 
         let columns = P::columns();
-        let columns = columns.iter().map(ColumnName::as_str).collect::<Vec<_>>();
+        let columns = columns
+            .iter()
+            .map(ColumnName::to_string)
+            .collect::<Vec<_>>();
         let values = patch.references();
         let values: Vec<_> = values.iter().map(Value::as_sql).collect();
 
@@ -201,14 +204,9 @@ where
             .get_returning()
             .expect("Should have been checked in set_select");
 
-        let row = database::insert_returning(
-            self.executor,
-            P::Model::TABLE,
-            &columns,
-            &values,
-            &returning,
-        )
-        .await?;
+        let row =
+            database::insert_returning(self.executor, P::Model::TABLE, columns, values, returning)
+                .await?;
         Ok(decoder.decode(&row)?)
     }
 
@@ -241,9 +239,12 @@ where
         }
 
         let columns = P::columns();
-        let columns = columns.iter().map(ColumnName::as_str).collect::<Vec<_>>();
+        let columns = columns
+            .iter()
+            .map(ColumnName::to_string)
+            .collect::<Vec<_>>();
         let values: Vec<_> = values.iter().map(Value::as_sql).collect();
-        let values_slices: Vec<_> = values.chunks(columns.len()).collect();
+        let values_slices: Vec<_> = values.chunks(columns.len()).map(|x| x.to_vec()).collect();
 
         let mut ctx = QueryContext::new();
         let decoder = self.selector.select(&mut ctx);
@@ -254,9 +255,9 @@ where
         let rows = database::insert_bulk_returning(
             self.executor,
             M::TABLE,
-            &columns,
-            &values_slices,
-            &returning,
+            columns,
+            values_slices,
+            returning,
         )
         .await?;
         rows.iter()
@@ -279,11 +280,14 @@ where
     /// See [`InsertBuilder::single`]
     pub async fn single<P: Patch<Model = M>>(self, patch: &P) -> Result<(), Error> {
         let columns = P::columns();
-        let columns = columns.iter().map(ColumnName::as_str).collect::<Vec<_>>();
+        let columns = columns
+            .iter()
+            .map(ColumnName::to_string)
+            .collect::<Vec<_>>();
         let values = patch.references();
         let values: Vec<_> = values.iter().map(Value::as_sql).collect();
 
-        database::insert(self.executor, M::TABLE, &columns, &values).await
+        database::insert(self.executor, M::TABLE, columns, values).await
     }
 
     /// See [`InsertBuilder::bulk`]
@@ -302,10 +306,13 @@ where
         }
 
         let columns = P::columns();
-        let columns = columns.iter().map(ColumnName::as_str).collect::<Vec<_>>();
+        let columns = columns
+            .iter()
+            .map(ColumnName::to_string)
+            .collect::<Vec<_>>();
         let values: Vec<_> = values.iter().map(Value::as_sql).collect();
-        let values_slices: Vec<_> = values.chunks(columns.len()).collect();
+        let values_slices: Vec<_> = values.chunks(columns.len()).map(|x| x.to_vec()).collect();
 
-        database::insert_bulk(self.executor, M::TABLE, &columns, &values_slices).await
+        database::insert_bulk(self.executor, M::TABLE, columns, values_slices).await
     }
 }

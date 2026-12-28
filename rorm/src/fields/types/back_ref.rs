@@ -12,14 +12,10 @@ use rorm_db::sql::value::NullType;
 use rorm_db::Error;
 use rorm_db::Row;
 
-use crate::conditions::collections::CollectionOperator::Or;
-use crate::conditions::Binary;
-use crate::conditions::BinaryOperator;
 use crate::conditions::Column;
-use crate::conditions::Condition;
-use crate::conditions::DynamicCollection;
 use crate::conditions::Value;
 use crate::crud::query::query;
+use crate::expr::Expr;
 use crate::fields::proxy;
 use crate::fields::proxy::FieldProxy;
 use crate::fields::traits::Array;
@@ -86,16 +82,15 @@ where
     FMF::Model: GetField<FMF>, // always true
     foreign_model::RF<FMF>: SingleColumnField,
 {
-    fn model_as_condition<BRP>(patch: &BRP) -> impl Condition<'_>
+    fn model_as_condition<BRP>(patch: &BRP) -> Expr<'_>
     where
         BRP: Patch<Model = BRF::Model>,
         BRP: GetField<foreign_model::RF<FMF>>,
     {
-        Binary {
-            operator: BinaryOperator::Equals,
-            fst_arg: Column(proxy::new::<(FMF, FMF::Model)>()),
-            snd_arg: foreign_model::RF::<FMF>::type_as_value(patch.borrow_field()),
-        }
+        Expr::equals(
+            Column(proxy::new::<(FMF, FMF::Model)>()).into(),
+            foreign_model::RF::<FMF>::type_as_value(patch.borrow_field()).into(),
+        )
     }
 
     /// Returns a reference to the [`BackRef`]'s cache after populating it if not done already.
@@ -201,10 +196,10 @@ where
                 executor,
                 <FMF::Model as Patch>::ValueSpaceImpl::default()
             )
-            .condition(DynamicCollection {
-                operator: Or,
-                vector: patches.iter().map(Self::model_as_condition).collect(),
-            })
+            .condition(
+                Expr::or(patches.iter().map(Self::model_as_condition))
+                    .expect("patches should not be empty")
+            )
             .stream());
 
             while let Some(instance) = poll_fn(|ctx| stream.as_mut().poll_next(ctx))

@@ -11,8 +11,6 @@ use rorm_db::executor::FetchAll;
 use rorm_db::executor::FetchOne;
 use rorm_db::executor::FetchOptional;
 use rorm_db::executor::FetchStream;
-use rorm_db::sql::limit_clause::LimitClause;
-use rorm_db::sql::ordering::Ordering;
 #[cfg(feature = "postgres-only")]
 use rorm_db::sql::select::LockAcquire;
 #[cfg(feature = "postgres-only")]
@@ -20,7 +18,6 @@ use rorm_db::sql::select::LockStrength;
 #[cfg(feature = "postgres-only")]
 use rorm_db::sql::select::LockingClause;
 
-use crate::conditions::Condition;
 use crate::crud::builder::ConditionMarker;
 use crate::crud::decoder::Decoder;
 use crate::crud::selector::Selector;
@@ -159,7 +156,7 @@ pub struct QueryBuilder<E, S, C, LO> {
 
 impl<E, S, LO> QueryBuilder<E, S, (), LO> {
     /// Add a condition to the query
-    pub fn condition<'c, C: Condition<'c>>(self, condition: C) -> QueryBuilder<E, S, C, LO> {
+    pub fn condition<'a>(self, condition: Expr<'a>) -> QueryBuilder<E, S, Expr<'a>, LO> {
         #[rustfmt::skip]
         let QueryBuilder { executor, selector, lim_off, modify_ctx, distinct, locking_clause, .. } = self;
         #[rustfmt::skip]
@@ -293,20 +290,17 @@ where
         let mut ctx = QueryContext::new();
 
         let decoder = self.selector.select(&mut ctx);
-        let condition_index = self.condition.build(&mut ctx);
         for modify in self.modify_ctx {
             modify(&mut ctx);
         }
 
-        let condition = ctx.get_condition_opt(condition_index);
-
-        database::query::<FetchAll>(
+        database::query::<_, FetchAll>(
             self.executor,
             S::Model::TABLE,
-            ctx.get_selects().as_slice(),
-            ctx.get_joins().as_slice(),
-            condition.as_ref(),
-            ctx.get_order_bys().as_slice(),
+            ctx.get_selects(),
+            ctx.get_joins(),
+            self.condition.into_opt().map(|x| x.sql),
+            ctx.get_order_bys(),
             self.lim_off.into_option(),
             self.distinct,
             #[cfg(feature = "postgres-only")]
@@ -329,19 +323,18 @@ where
         let mut ctx = QueryContext::new();
 
         let decoder = self.selector.select(&mut ctx);
-        let condition_index = self.condition.build(&mut ctx);
         for modify in self.modify_ctx {
             modify(&mut ctx);
         }
 
         QueryStream::new(decoder, ctx, move |ctx| {
-            database::query::<FetchStream>(
+            database::query::<_, FetchStream>(
                 self.executor,
                 S::Model::TABLE,
-                ctx.get_selects().as_slice(),
-                ctx.get_joins().as_slice(),
-                ctx.get_condition_opt(condition_index).as_ref(),
-                ctx.get_order_bys().as_slice(),
+                ctx.get_selects(),
+                ctx.get_joins(),
+                self.condition.into_opt().map(|x| x.sql),
+                ctx.get_order_bys(),
                 self.lim_off.into_option(),
                 self.distinct,
                 #[cfg(feature = "postgres-only")]
@@ -360,18 +353,17 @@ where
         let mut ctx = QueryContext::new();
 
         let decoder = self.selector.select(&mut ctx);
-        let condition_index = self.condition.build(&mut ctx);
         for modify in self.modify_ctx {
             modify(&mut ctx);
         }
 
-        let row = database::query::<FetchOne>(
+        let row = database::query::<_, FetchOne>(
             self.executor,
             S::Model::TABLE,
-            ctx.get_selects().as_slice(),
-            ctx.get_joins().as_slice(),
-            ctx.get_condition_opt(condition_index).as_ref(),
-            ctx.get_order_bys().as_slice(),
+            ctx.get_selects(),
+            ctx.get_joins(),
+            self.condition.into_opt().map(|x| x.sql),
+            ctx.get_order_bys(),
             self.lim_off.into_option(),
             self.distinct,
             #[cfg(feature = "postgres-only")]
@@ -389,18 +381,17 @@ where
         let mut ctx = QueryContext::new();
 
         let decoder = self.selector.select(&mut ctx);
-        let condition_index = self.condition.build(&mut ctx);
         for modify in self.modify_ctx {
             modify(&mut ctx);
         }
 
-        let row = database::query::<FetchOptional>(
+        let row = database::query::<_, FetchOptional>(
             self.executor,
             S::Model::TABLE,
-            ctx.get_selects().as_slice(),
-            ctx.get_joins().as_slice(),
-            ctx.get_condition_opt(condition_index).as_ref(),
-            ctx.get_order_bys().as_slice(),
+            ctx.get_selects(),
+            ctx.get_joins(),
+            self.condition.into_opt().map(|x| x.sql),
+            ctx.get_order_bys(),
             self.lim_off.into_option(),
             self.distinct,
             #[cfg(feature = "postgres-only")]
@@ -484,6 +475,10 @@ mod query_stream {
     }
 }
 use query_stream::QueryStream;
+use rorm_db::database::LimitClause;
+use rorm_db::sql::select::Ordering;
+
+use crate::expr::Expr;
 
 /// Finite alternative to [`RangeBounds`](std::ops::RangeBounds)
 ///

@@ -11,7 +11,7 @@ use crate::Value;
 
 /// AST of an `INSERT` statement
 #[derive(Debug)]
-pub struct Insert {
+pub struct Insert<'a> {
     /// Table name
     pub table: String,
 
@@ -22,7 +22,7 @@ pub struct Insert {
     ///
     /// The outer vec stores rows where each row is an inner vec which stores the row's values.
     /// All inner vecs must have the same length as `columns`.
-    pub row_values: Vec<Vec<Value<'static>>>,
+    pub row_values: Vec<Vec<Value<'a>>>,
 
     /// What to do if the inserted rows conflict with other rows?
     pub on_conflict: OnConflict,
@@ -31,7 +31,7 @@ pub struct Insert {
     pub returning: Option<Vec<String>>,
 }
 
-impl Insert {
+impl Insert<'_> {
     /// Constructs the sql string for `dialect`
     pub fn build(&self, dialect: DBImpl) -> (String, Vec<Value<'_>>) {
         let mut lookup = Vec::new();

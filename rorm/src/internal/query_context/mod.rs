@@ -1,6 +1,5 @@
 //! The query context holds some of a query's data which rorm-db borrows.
 
-use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fmt;
 use std::fmt::Write;
@@ -9,7 +8,9 @@ use std::ops::Deref;
 use std::ops::DerefMut;
 
 use rorm_db::sql::join_table::JoinType;
-use rorm_db::sql::ordering::Ordering;
+use rorm_db::sql::select::Ordering;
+use rorm_db::sql::select_column::SelectColumn;
+use rorm_db::sql::select_column::SelectExpr;
 use tracing::trace;
 use tracing::trace_span;
 use tracing::Span;
@@ -18,13 +19,13 @@ use crate::conditions::BinaryOperator;
 use crate::conditions::Condition;
 use crate::conditions::Value;
 use crate::crud::selector::AggregatedColumn;
+use crate::expr::ColumnOrValue;
 use crate::fields::proxy::FieldProxyImpl;
 use crate::fields::traits::Array;
 use crate::fields::traits::FieldType;
 use crate::fields::utils::column_name::ColumnName;
 use crate::internal::field::Field;
 use crate::internal::query_context::flat_conditions::FlatCondition;
-use crate::internal::query_context::flat_conditions::GetConditionError;
 use crate::internal::relation_path::Path;
 use crate::internal::relation_path::PathField;
 use crate::internal::relation_path::PathId;
@@ -187,7 +188,7 @@ impl<'v> QueryContext<'v> {
     }
 
     /// Create a vector borrowing the joins in rorm_db's format which can be passed to it as slice.
-    pub fn get_joins(&self) -> Vec<rorm_db::database::JoinTable<'_, '_>> {
+    pub fn get_joins(&self) -> Vec<rorm_db::sql::join_table::Join<ColumnOrValue<'_>>> {
         self.joins
             .iter()
             .map(
@@ -195,18 +196,18 @@ impl<'v> QueryContext<'v> {
                      table_name,
                      join_alias,
                      join_condition,
-                 }| rorm_db::database::JoinTable {
+                 }| rorm_db::sql::join_table::Join {
                     join_type: JoinType::Join,
-                    table_name,
-                    join_alias: self.join_aliases.get(join_alias).unwrap(),
-                    join_condition: Cow::Owned(self.get_condition(*join_condition)),
+                    table: table_name.to_string(),
+                    alias: self.join_aliases.get(join_alias).unwrap().clone(),
+                    condition: todo!(),
                 },
             )
             .collect()
     }
 
     /// Create a vector borrowing the selects in rorm_db's format which can be passed to it as slice.
-    pub fn get_selects(&self) -> Vec<rorm_db::database::ColumnSelector<'_>> {
+    pub fn get_selects(&self) -> Vec<SelectExpr> {
         self.selects
             .iter()
             .map(|select| match select {
@@ -214,72 +215,25 @@ impl<'v> QueryContext<'v> {
                     table_name,
                     column_name,
                     aggregation,
-                } => rorm_db::database::ColumnSelector::Column(
-                    rorm_db::sql::select_column::SelectColumnData {
-                        table_name: Some(self.join_aliases.get(table_name).unwrap()),
-                        column_name,
-                        select_alias: None,
-                        aggregation: *aggregation,
-                    },
-                ),
-                Select::CountAll => {
-                    rorm_db::database::ColumnSelector::CountAll { select_alias: None }
-                }
+                } => SelectExpr::Column(SelectColumn {
+                    table_name: Some(self.join_aliases.get(table_name).unwrap().clone()),
+                    column_name: column_name.to_string(),
+                    select_alias: None,
+                    aggregation: *aggregation,
+                }),
+                Select::CountAll => SelectExpr::CountAll { select_alias: None },
             })
             .collect()
     }
 
-    /// Retrieves the `rorm-sql` representation of a previously added `Condition`.
-    ///
-    /// # Errors
-    /// If the index is invalid (wasn't returned by a previous call to [`QueryContext::add_condition`])
-    /// or the `Condition`'s implementation left the query context in an invalid state.
-    ///
-    /// Since both cases are programmers' faults,
-    /// you could consider [`QueryContext::get_condition`] which simply panics.
-    pub fn try_get_condition(
-        &self,
-        index: usize,
-    ) -> Result<rorm_db::sql::expr::Expr<'_>, GetConditionError> {
-        let (head, mut tail) = self
-            .conditions
-            .get(index..)
-            .and_then(|subslice| {
-                let mut nodes = subslice.iter().copied();
-                nodes.next().zip(Some(nodes))
-            })
-            .ok_or(GetConditionError::MissingNodes)?;
-        self.get_condition_inner(head, &mut tail)
-    }
-
-    /// Retrieves the `rorm-sql` representation of a previously added `Condition`.
-    ///
-    /// If you want an error instead of panicking, use [`QueryContext::try_get_condition`].
-    ///
-    /// [`QueryContext::get_condition_opt`] might be a handy shorthand,
-    /// when working with `ConditionMarker` or other sources of optional conditions
-    ///
-    /// # Panics
-    /// If the index is invalid (wasn't returned by a previous call to [`QueryContext::add_condition`])
-    /// or the `Condition`'s implementation left the query context in an invalid state.
-    pub fn get_condition(&self, index: usize) -> rorm_db::sql::expr::Expr<'_> {
-        self.try_get_condition(index)
-            .expect("Got invalid condition index")
-    }
-
-    /// Shorthand for calling [`Self::get_condition`] on an optional index
-    pub fn get_condition_opt(&self, index: Option<usize>) -> Option<rorm_db::sql::expr::Expr<'_>> {
-        index.map(|index| self.get_condition(index))
-    }
-
     /// Create a vector borrowing the order bys in rorm_db's format which can be passed to it as slice.
-    pub fn get_order_bys(&self) -> Vec<rorm_db::sql::ordering::OrderByEntry<'_>> {
+    pub fn get_order_bys(&self) -> Vec<rorm_db::sql::select::OrderBy> {
         self.order_bys
             .iter()
-            .map(|order_by| rorm_db::sql::ordering::OrderByEntry {
+            .map(|order_by| rorm_db::sql::select::OrderBy {
                 ordering: order_by.ordering,
-                table_name: Some(self.join_aliases.get(&order_by.table_name).unwrap()),
-                column_name: &order_by.column_name,
+                table: Some(self.join_aliases.get(&order_by.table_name).unwrap().clone()),
+                column: order_by.column_name.to_string(),
             })
             .collect()
     }
@@ -287,7 +241,7 @@ impl<'v> QueryContext<'v> {
     /// Create a vector borrowing the selects only by their `column_name` to be used in `INSERT RETURNING`.
     ///
     /// This method also checks, if the context would be valid in the first place.
-    pub fn get_returning(&self) -> Option<Vec<&str>> {
+    pub fn get_returning(&self) -> Option<Vec<String>> {
         // Disallow joins
         if !self.joins.is_empty() {
             return None;
@@ -311,7 +265,7 @@ impl<'v> QueryContext<'v> {
                 return None;
             }
 
-            returning.push(column_name.as_str());
+            returning.push(column_name.to_string());
         }
         // Disallow empty selects
         first_table_name?;
@@ -453,6 +407,10 @@ impl QueryContext<'_> {
             ]);
         }
         path_id
+    }
+
+    pub(crate) fn get_join_alias(&self, path_id: &PathId) -> String {
+        self.join_aliases.get(path_id).unwrap().clone()
     }
 }
 

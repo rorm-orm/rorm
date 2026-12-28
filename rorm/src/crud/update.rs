@@ -5,17 +5,18 @@ use std::marker::PhantomData;
 use rorm_db::database;
 use rorm_db::error::Error;
 use rorm_db::executor::Executor;
+use rorm_db::sql::join_table::Joins;
 
-use crate::conditions::Condition;
-use crate::conditions::DynamicCollection;
 use crate::conditions::Value;
-use crate::crud::condition_joins;
 use crate::crud::selector::Selector;
+use crate::expr::ColumnOrValue;
+use crate::expr::Expr;
 use crate::fields::proxy::FieldProxy;
 use crate::fields::proxy::FieldProxyImpl;
 use crate::fields::traits::FieldType;
 use crate::fields::utils::column_name::ColumnName;
 use crate::internal::field::Field;
+use crate::internal::field::SingleColumnField;
 use crate::internal::patch::IntoPatchCow;
 use crate::internal::patch::PatchCow;
 use crate::internal::query_context::QueryContext;
@@ -294,7 +295,7 @@ where
         for patch in &owned {
             conditions.push(patch.as_condition());
         }
-        if let Some(condition) = DynamicCollection::or(conditions) {
+        if let Some(condition) = Expr::or(conditions) {
             self.condition(condition).await
         } else {
             Ok(0)
@@ -326,22 +327,23 @@ where
     ///         .unwrap();
     /// }
     /// ```
-    pub async fn condition<C: Condition<'rf>>(self, condition: C) -> Result<u64, Error> {
-        let mut context = QueryContext::new();
+    pub async fn condition(self, condition: Expr<'_>) -> Result<u64, Error> {
+        let context = QueryContext::new();
         let columns: Vec<_> = self
             .columns
             .iter()
-            .map(|(name, value)| (name.as_str(), value.as_sql()))
+            .map(|(name, value)| (name.to_string(), value.as_sql()))
             .collect();
-        let condition_index = context.add_condition(&condition);
-        let condition = context.get_condition(condition_index);
-        let joins = context.get_joins();
+        let tables = context.get_joins();
         database::update(
             self.executor,
             M::TABLE,
-            &columns,
-            condition_joins::<M>(&joins),
-            Some(&condition),
+            columns,
+            (!tables.is_empty()).then(|| Joins {
+                primary_key: M::Primary::EFFECTIVE_NAME.to_string(),
+                tables,
+            }),
+            Some(condition.sql),
         )
         .await
     }
@@ -351,8 +353,8 @@ where
         let columns: Vec<_> = self
             .columns
             .iter()
-            .map(|(name, value)| (name.as_str(), value.as_sql()))
+            .map(|(name, value)| (name.to_string(), value.as_sql()))
             .collect();
-        database::update(self.executor, M::TABLE, &columns, None, None).await
+        database::update::<ColumnOrValue>(self.executor, M::TABLE, columns, None, None).await
     }
 }

@@ -1,7 +1,6 @@
 //! This module provides primitives used by the various builder.
 
-use crate::conditions::Condition;
-use crate::internal::query_context::QueryContext;
+use crate::expr::Expr;
 use crate::sealed;
 
 /// Marker for the generic parameter storing an optional [`Condition`]
@@ -10,21 +9,21 @@ pub trait ConditionMarker<'a>: Send {
 
     /// Calls [`Condition::build`] if `Self: Condition`
     /// or returns `None` if `Self = ()`
-    fn build(&self, context: &mut QueryContext<'a>) -> Option<usize>;
+    fn into_opt(self) -> Option<Expr<'a>>;
 }
 
 impl<'a> ConditionMarker<'a> for () {
     sealed!(impl);
 
-    fn build(&self, _context: &mut QueryContext<'a>) -> Option<usize> {
+    fn into_opt(self) -> Option<Expr<'a>> {
         None
     }
 }
 
-impl<'a, T: Condition<'a>> ConditionMarker<'a> for T {
+impl<'a> ConditionMarker<'a> for Expr<'a> {
     sealed!(impl);
 
-    fn build(&self, context: &mut QueryContext<'a>) -> Option<usize> {
-        Some(context.add_condition(self))
+    fn into_opt(self) -> Option<Expr<'a>> {
+        Some(self)
     }
 }

@@ -22,6 +22,7 @@ use tracing::warn;
 use crate::error::Error;
 use crate::executor::Executor;
 use crate::internal::any::AnyPool;
+pub use crate::query_type::LimitClause;
 pub use crate::query_type::QueryType;
 use crate::row::Row;
 use crate::transaction::Transaction;
@@ -194,7 +195,7 @@ pub async fn insert_returning(
     executor: impl Executor<'_>,
     model: &str,
     columns: Vec<String>,
-    values: Vec<Value<'static>>,
+    values: Vec<Value<'_>>,
     returning: Vec<String>,
 ) -> Result<Row, Error> {
     let q = Insert {
@@ -221,7 +222,7 @@ pub async fn insert(
     executor: impl Executor<'_>,
     model: &str,
     columns: Vec<String>,
-    values: Vec<Value<'static>>,
+    values: Vec<Value<'_>>,
 ) -> Result<(), Error> {
     let q = Insert {
         table: model.to_string(),
@@ -249,7 +250,7 @@ pub async fn insert_bulk(
     executor: impl Executor<'_>,
     model: &str,
     columns: Vec<String>,
-    rows: Vec<Vec<Value<'static>>>,
+    rows: Vec<Vec<Value<'_>>>,
 ) -> Result<(), Error> {
     let mut tr = executor.ensure_transaction().await?;
 
@@ -289,7 +290,7 @@ pub async fn insert_bulk_returning(
     executor: impl Executor<'_>,
     model: &str,
     columns: Vec<String>,
-    rows: Vec<Vec<Value<'static>>>,
+    rows: Vec<Vec<Value<'_>>>,
     returning: Vec<String>,
 ) -> Result<Vec<Row>, Error> {
     let mut tr = executor.ensure_transaction().await?;

@@ -54,6 +54,7 @@ pub use crate::crud::update::update;
 
 pub mod conditions;
 pub mod crud;
+pub mod expr;
 pub mod fields;
 pub mod internal;
 pub mod model;

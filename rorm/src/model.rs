@@ -3,10 +3,10 @@
 use rorm_declaration::imr;
 
 use crate::conditions::Binary;
-use crate::conditions::BinaryOperator;
 use crate::conditions::Column;
 use crate::conditions::Value;
 use crate::crud::selector::Selector;
+use crate::expr::Expr;
 use crate::fields::proxy;
 use crate::fields::utils::column_name::ColumnName;
 use crate::internal::field::Field;
@@ -142,12 +142,15 @@ pub trait Identifiable: Patch {
 
     /// Build a [Condition](crate::conditions::Condition)
     /// which only applies to this instance by comparing the primary key.
-    fn as_condition(&self) -> PatchAsCondition<'_, Self> {
-        Binary {
-            operator: BinaryOperator::Equals,
-            fst_arg: Column(proxy::new()),
-            snd_arg: <Self::Model as Model>::Primary::type_as_value(self.get_primary_key()),
-        }
+    fn as_condition(&self) -> Expr<'_> {
+        Expr::equals(
+            Column(proxy::new::<(
+                <<Self as Patch>::Model as Model>::Primary,
+                <Self as Patch>::Model,
+            )>())
+            .into(),
+            <Self::Model as Model>::Primary::type_as_value(self.get_primary_key()).into(),
+        )
     }
 }
 

@@ -9,6 +9,7 @@ use rorm_db::sql::create_table::CreateTable;
 use rorm_db::sql::drop_index::DropIndex;
 use rorm_db::sql::drop_table::DropTable;
 use rorm_db::sql::insert::Insert;
+use rorm_db::sql::on_conflict::OnConflict;
 use rorm_db::sql::value::Value;
 use rorm_db::sql::DBImpl;
 use rorm_db::transaction::Transaction;
@@ -46,16 +47,14 @@ pub async fn apply_migration(
             })?;
     }
 
-    let (query_string, bind_params) = tx
-        .dialect()
-        .insert(
-            last_migration_table_name,
-            &["migration_id"],
-            &[&[Value::I32(migration.id as i32)]],
-            None,
-        )
-        .rollback_transaction()
-        .build();
+    let query = Insert {
+        table: last_migration_table_name.to_string(),
+        columns: vec!["migration_id".to_string()],
+        row_values: vec![vec![Value::I32(migration.id as i32)]],
+        on_conflict: OnConflict::ROLLBACK,
+        returning: None,
+    };
+    let (query_string, bind_params) = query.build(tx.dialect());
 
     tx.fetch_nothing(query_string, bind_params)
         .await

@@ -5,11 +5,12 @@ use std::marker::PhantomData;
 use rorm_db::database;
 use rorm_db::error::Error;
 use rorm_db::executor::Executor;
+use rorm_db::sql::join_table::Joins;
 
-use crate::conditions::Condition;
-use crate::conditions::DynamicCollection;
-use crate::crud::condition_joins;
 use crate::crud::selector::Selector;
+use crate::expr::ColumnOrValue;
+use crate::expr::Expr;
+use crate::internal::field::SingleColumnField;
 use crate::internal::patch::IntoPatchCow;
 use crate::internal::patch::PatchCow;
 use crate::internal::query_context::QueryContext;
@@ -131,7 +132,7 @@ where
         for patch in &owned {
             conditions.push(patch.as_condition());
         }
-        if let Some(condition) = DynamicCollection::or(conditions) {
+        if let Some(condition) = Expr::or(conditions) {
             self.condition(condition).await
         } else {
             Ok(0)
@@ -162,22 +163,23 @@ where
     ///         .unwrap();
     /// }
     /// ```
-    pub async fn condition<'c, C: Condition<'c>>(self, condition: C) -> Result<u64, Error> {
-        let mut context = QueryContext::new();
-        let condition_index = context.add_condition(&condition);
-        let condition = context.get_condition(condition_index);
-        let joins = context.get_joins();
+    pub async fn condition(self, condition: Expr<'_>) -> Result<u64, Error> {
+        let context = QueryContext::new();
+        let tables = context.get_joins();
         database::delete(
             self.executor,
             M::TABLE,
-            condition_joins::<M>(&joins),
-            Some(&condition),
+            (!tables.is_empty()).then(|| Joins {
+                primary_key: M::Primary::EFFECTIVE_NAME.to_string(),
+                tables,
+            }),
+            Some(condition.sql),
         )
         .await
     }
 
     /// Delete all rows
     pub async fn all(self) -> Result<u64, Error> {
-        database::delete(self.executor, M::TABLE, None, None).await
+        database::delete::<ColumnOrValue>(self.executor, M::TABLE, None, None).await
     }
 }
