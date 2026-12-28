@@ -4,6 +4,7 @@ use std::fmt::Write;
 
 use crate::expr::BuildCondition;
 use crate::expr::Expr;
+use crate::expr::ExprLeaf;
 use crate::value::Value;
 use crate::DBImpl;
 
@@ -11,7 +12,7 @@ use crate::DBImpl;
 Data of a JOIN expression.
 */
 #[derive(Debug, Clone)]
-pub struct Join {
+pub struct Join<ExprLeaf> {
     /// Type of the join operation
     pub join_type: JoinType,
     /// Name of the join table
@@ -19,7 +20,7 @@ pub struct Join {
     /// Alias for the join table
     pub alias: String,
     /// Condition to apply the join on
-    pub condition: Expr<'static>,
+    pub condition: Expr<ExprLeaf>,
 }
 
 /**
@@ -78,12 +79,12 @@ Set by [`Delete::join_tables`](crate::delete::Delete::join_tables)
 and [`Update::join_tables`](crate::update::Update::join_tables).
 */
 #[derive(Clone, Debug)]
-pub struct Joins {
+pub struct Joins<ExprLeaf> {
     /// Name of the target table's primary key column, only rendered in the self-join form
     pub primary_key: String,
 
     /// Tables to join, never empty
-    pub tables: Vec<Join>,
+    pub tables: Vec<Join<ExprLeaf>>,
 }
 
 /**
@@ -102,21 +103,21 @@ It decides which form the joins are rendered in:
 In both forms, the join conditions and the statement's condition reference the target table
 by its plain name, like in [`Select`](crate::select::Select).
 */
-pub(crate) struct JoinedTarget {
-    table_name: String,
-    joins: Option<Joins>,
+pub(crate) struct JoinedTarget<'a, ExprLeaf> {
+    table_name: &'a str,
+    joins: Option<&'a Joins<ExprLeaf>>,
 
     /// Alias of the target table, `Some` iff the self-join form is used
     alias: Option<String>,
 }
 
-impl JoinedTarget {
+impl<'a, Leaf: ExprLeaf> JoinedTarget<'a, Leaf> {
     /**
     **Parameter**:
     - `table_name`: Name of the target table
     - `joins`: Tables to join, if any
     */
-    pub(crate) fn new(table_name: String, joins: Option<Joins>) -> Self {
+    pub(crate) fn new(table_name: &'a str, joins: Option<&'a Joins<Leaf>>) -> Self {
         let alias = joins
             .as_ref()
             .filter(|joins| {
@@ -175,8 +176,8 @@ impl JoinedTarget {
         &self,
         s: &mut String,
         dialect: DBImpl,
-        where_clause: Option<&Expr<'static>>,
-        lookup: &mut Vec<Value<'static>>,
+        where_clause: Option<&'a Expr<Leaf>>,
+        lookup: &mut Vec<Value<'a>>,
     ) {
         let Some(joins) = &self.joins else {
             unreachable!("Joined statement without any joins");
@@ -204,12 +205,12 @@ impl JoinedTarget {
 }
 
 /// [`JoinedTarget::write_tables_and_where`] in the comma form
-fn write_comma_form<'post_query>(
+fn write_comma_form<'a, Leaf: ExprLeaf>(
     s: &mut String,
     dialect: DBImpl,
-    joins: &[Join],
-    where_clause: Option<&Expr<'post_query>>,
-    lookup: &mut Vec<Value<'post_query>>,
+    joins: &'a [Join<Leaf>],
+    where_clause: Option<&'a Expr<Leaf>>,
+    lookup: &mut Vec<Value<'a>>,
 ) {
     for (index, join) in joins.iter().enumerate() {
         if index > 0 {
@@ -230,11 +231,11 @@ fn write_comma_form<'post_query>(
 }
 
 /// Writes ` AND (<where_clause>)`, if there is a `where_clause`
-fn write_and_where_clause<'post_query>(
+fn write_and_where_clause<'a, Leaf: ExprLeaf>(
     s: &mut String,
     dialect: DBImpl,
-    where_clause: Option<&Expr<'post_query>>,
-    lookup: &mut Vec<Value<'post_query>>,
+    where_clause: Option<&'a Expr<Leaf>>,
+    lookup: &mut Vec<Value<'a>>,
 ) {
     if let Some(where_clause) = where_clause {
         write!(s, " AND (").unwrap();
@@ -251,7 +252,7 @@ which collides neither with a join alias nor with the target table's name.
 The comparison ignores ASCII case, because the join aliases are rendered unquoted
 and Postgres folds unquoted identifiers to lowercase.
 */
-fn target_alias(table_name: &str, joins: &[Join]) -> String {
+fn target_alias<Leaf>(table_name: &str, joins: &[Join<Leaf>]) -> String {
     let is_taken = |candidate: &str| {
         candidate.eq_ignore_ascii_case(table_name)
             || joins
@@ -268,8 +269,13 @@ fn target_alias(table_name: &str, joins: &[Join]) -> String {
     alias
 }
 
-impl Join {
-    pub(crate) fn build(&self, db_impl: DBImpl, s: &mut String, lookup: &mut Vec<Value<'static>>) {
+impl<Leaf: ExprLeaf> Join<Leaf> {
+    pub(crate) fn build<'a>(
+        &'a self,
+        db_impl: DBImpl,
+        s: &mut String,
+        lookup: &mut Vec<Value<'a>>,
+    ) {
         write!(
             s,
             "{} \"{}\" AS {} ON {}",

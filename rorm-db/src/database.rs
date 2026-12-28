@@ -2,6 +2,23 @@
 
 use std::sync::Arc;
 
+use rorm_declaration::config::DatabaseDriver;
+use rorm_sql::delete::Delete;
+use rorm_sql::expr::Expr;
+use rorm_sql::expr::ExprLeaf;
+use rorm_sql::insert::Insert;
+use rorm_sql::join_table::Join;
+use rorm_sql::join_table::Joins;
+use rorm_sql::on_conflict::OnConflict;
+#[cfg(feature = "postgres-only")]
+use rorm_sql::select::LockingClause;
+use rorm_sql::select::OrderBy;
+use rorm_sql::select::Select;
+use rorm_sql::select_column::SelectExpr;
+use rorm_sql::update::Update;
+use rorm_sql::value::Value;
+use tracing::warn;
+
 use crate::error::Error;
 use crate::executor::Executor;
 use crate::internal::any::AnyPool;
@@ -9,19 +26,6 @@ pub use crate::query_type::QueryType;
 use crate::row::Row;
 use crate::transaction::Transaction;
 use crate::transaction::TransactionError;
-use rorm_declaration::config::DatabaseDriver;
-use rorm_sql::delete::Delete;
-use rorm_sql::expr;
-use rorm_sql::insert::Insert;
-use rorm_sql::join_table::{Join, Joins};
-use rorm_sql::on_conflict::OnConflict;
-#[cfg(feature = "postgres-only")]
-use rorm_sql::select::LockingClause;
-use rorm_sql::select::{OrderBy, Select};
-use rorm_sql::select_column::SelectExpr;
-use rorm_sql::update::Update;
-use rorm_sql::value::Value;
-use tracing::warn;
 
 /// Configuration use in [`Database::connect`].
 #[derive(Debug, Clone)]
@@ -143,12 +147,12 @@ impl Drop for Database {
 ///   or a simple [`u64`]
 ///   (for [`FetchOne`](crate::executor::FetchOne) and [`FetchOptional`](crate::executor::FetchOptional)).
 #[allow(clippy::too_many_arguments)] // TODO: refactor this API, clippy is right
-pub fn query<'exe, 'data, Q: QueryType<'exe>>(
+pub fn query<'exe, Leaf: ExprLeaf, Q: QueryType<'exe>>(
     executor: impl Executor<'exe>,
     model: &str,
     exprs: Vec<SelectExpr>,
-    joins: Vec<Join>,
-    condition: Option<expr::Expr<'static>>,
+    joins: Vec<Join<Leaf>>,
+    condition: Option<Expr<Leaf>>,
     order_by: Vec<OrderBy>,
     limit_of_offset: Option<Q::LimitOrOffset>,
     distinct: bool,
@@ -324,11 +328,11 @@ pub async fn insert_bulk_returning(
 ///
 /// **Returns** the rows affected of the delete statement. Note that this also includes
 /// relations, etc.
-pub async fn delete(
+pub async fn delete<Leaf: ExprLeaf>(
     executor: impl Executor<'_>,
     model: &str,
-    joins: Option<Joins>,
-    condition: Option<expr::Expr<'static>>,
+    joins: Option<Joins<Leaf>>,
+    condition: Option<Expr<Leaf>>,
 ) -> Result<u64, Error> {
     let q = Delete {
         table: model.to_string(),
@@ -356,12 +360,12 @@ pub async fn delete(
 ///
 /// **Returns** the rows affected from the update statement. Note that this also includes
 /// relations, etc.
-pub async fn update<'post_build>(
+pub async fn update<Leaf: ExprLeaf>(
     executor: impl Executor<'_>,
     model: &str,
-    updates: Vec<(String, Value<'static>)>,
-    joins: Option<Joins>,
-    condition: Option<expr::Expr<'static>>,
+    updates: Vec<(String, Value<'_>)>,
+    joins: Option<Joins<Leaf>>,
+    condition: Option<Expr<Leaf>>,
 ) -> Result<u64, Error> {
     let q = Update {
         table: model.to_string(),

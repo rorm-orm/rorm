@@ -6,7 +6,8 @@ use crate::db_specific::postgres;
 use crate::db_specific::sqlite;
 use crate::on_conflict::OnConflict;
 use crate::value::NullType;
-use crate::{DBImpl, Value};
+use crate::DBImpl;
+use crate::Value;
 
 /// AST of an `INSERT` statement
 #[derive(Debug)]
@@ -32,7 +33,7 @@ pub struct Insert {
 
 impl Insert {
     /// Constructs the sql string for `dialect`
-    pub fn build(self, dialect: DBImpl) -> (String, Vec<Value<'static>>) {
+    pub fn build(&self, dialect: DBImpl) -> (String, Vec<Value<'_>>) {
         let mut lookup = Vec::new();
         match dialect {
             #[cfg(feature = "sqlite")]
@@ -48,7 +49,7 @@ impl Insert {
                         self.table,
                     );
 
-                    if let Some(ret_clause) = self.returning {
+                    if let Some(ret_clause) = &self.returning {
                         write!(s, " RETURNING ").unwrap();
 
                         for (idx, c) in ret_clause.iter().enumerate() {
@@ -101,7 +102,7 @@ impl Insert {
                     }
                 }
 
-                if let Some(ret_clause) = self.returning {
+                if let Some(ret_clause) = &self.returning {
                     write!(s, " RETURNING ").unwrap();
 
                     for (idx, c) in ret_clause.iter().enumerate() {
@@ -122,7 +123,7 @@ impl Insert {
                 if self.columns.is_empty() {
                     let mut s = format!("INSERT INTO \"{}\" DEFAULT VALUES", self.table);
 
-                    if let Some(ret_clause) = self.returning {
+                    if let Some(ret_clause) = &self.returning {
                         write!(s, " RETURNING ").unwrap();
 
                         for (idx, c) in ret_clause.iter().enumerate() {
@@ -168,7 +169,7 @@ impl Insert {
                     }
                 }
 
-                if let Some(ret_clause) = self.returning {
+                if let Some(ret_clause) = &self.returning {
                     write!(s, " RETURNING ").unwrap();
 
                     for (idx, c) in ret_clause.iter().enumerate() {

@@ -7,7 +7,7 @@ use super::any::AnyQuery;
 use super::any::AnyType;
 
 /// This helper method is used to bind condition [`Value`]s to the query.
-pub fn bind_param<'exe, 'val>(query: &mut AnyQuery<'exe>, param: Value<'val>) {
+pub fn bind_param<'a, 'b>(query: &mut AnyQuery<'a>, param: Value<'b>) {
     match param {
         Value::String(x) => query.bind(x),
         Value::I64(x) => query.bind(x),
@@ -17,9 +17,6 @@ pub fn bind_param<'exe, 'val>(query: &mut AnyQuery<'exe>, param: Value<'val>) {
         Value::F32(x) => query.bind(x),
         Value::F64(x) => query.bind(x),
         Value::Binary(x) => query.bind(x),
-        #[allow(deprecated)]
-        Value::Ident(_) => {}
-        Value::Column { .. } => {}
         Value::Choice(_) => {}
 
         Value::ChronoNaiveDate(x) => query.bind(x),

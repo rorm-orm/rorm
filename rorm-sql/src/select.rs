@@ -2,6 +2,7 @@ use std::fmt::Write;
 
 use crate::expr::BuildCondition;
 use crate::expr::Expr;
+use crate::expr::ExprLeaf;
 use crate::join_table::Join;
 use crate::select_column::SelectExpr;
 use crate::DBImpl;
@@ -9,7 +10,7 @@ use crate::Value;
 
 /// AST of a `SELECT` statement
 #[derive(Debug)]
-pub struct Select {
+pub struct Select<ExprLeaf> {
     /// Deduplicates rows
     pub distinct: bool,
 
@@ -20,10 +21,10 @@ pub struct Select {
     pub from: String,
 
     /// Table joins
-    pub joins: Vec<Join>,
+    pub joins: Vec<Join<ExprLeaf>>,
 
     /// Condition which rows to select
-    pub condition: Option<Expr<'static>>,
+    pub condition: Option<Expr<ExprLeaf>>,
 
     /// Columns by which to order the select rows
     pub order_by: Vec<OrderBy>,
@@ -102,9 +103,9 @@ pub enum LockAcquire {
     SkipLocked,
 }
 
-impl Select {
+impl<Leaf: ExprLeaf> Select<Leaf> {
     /// Constructs the sql string for `dialect`
-    pub fn build(self, dialect: DBImpl) -> (String, Vec<Value<'static>>) {
+    pub fn build(&self, dialect: DBImpl) -> (String, Vec<Value<'_>>) {
         let mut sql;
         let mut values = Vec::new();
 
@@ -123,12 +124,12 @@ impl Select {
 
                 write!(sql, " FROM \"{}\"", self.from).unwrap();
 
-                for x in self.joins {
+                for x in &self.joins {
                     write!(sql, " ").unwrap();
                     x.build(dialect, &mut sql, &mut values);
                 }
 
-                if let Some(c) = self.condition {
+                if let Some(c) = &self.condition {
                     write!(sql, " WHERE {}", c.build(DBImpl::SQLite, &mut values)).unwrap()
                 };
 
@@ -179,12 +180,12 @@ impl Select {
 
                 write!(sql, " FROM \"{}\"", self.from).unwrap();
 
-                for x in self.joins {
+                for x in &self.joins {
                     write!(sql, " ").unwrap();
                     x.build(dialect, &mut sql, &mut values);
                 }
 
-                if let Some(c) = self.condition {
+                if let Some(c) = &self.condition {
                     write!(sql, " WHERE {}", c.build(DBImpl::Postgres, &mut values)).unwrap()
                 };
 
