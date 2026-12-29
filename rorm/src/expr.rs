@@ -25,80 +25,100 @@ mod sql {
     pub type Expr<'a> = RawExpr<super::ColumnOrValue<'a>>;
 }
 
+/// An SQL expression tree
 pub struct Expr<'a> {
     sql: sql::Expr<'a>,
 }
 
 impl<'a> Expr<'a> {
+    /// Constant `true` value
     pub const TRUE: Self = Self {
         sql: sql::Expr::Leaf(ColumnOrValue::Value(Value::Bool(true))),
     };
+
+    /// Constant `false` value
     pub const FALSE: Self = Self {
         sql: sql::Expr::Leaf(ColumnOrValue::Value(Value::Bool(false))),
     };
 
+    /// `{self} IS NULL`
     pub fn is_none(self) -> Self {
         self.unary(UnaryOperator::IsNull)
     }
 
+    /// `{self} IS NOT NULL`
     pub fn is_some(self) -> Self {
         self.unary(UnaryOperator::IsNotNull)
     }
 
+    /// `NOT {self}`
     pub fn not(self) -> Self {
         self.unary(UnaryOperator::Not)
     }
 
+    /// `{self} = {other}`
     pub fn equals(self, other: Self) -> Self {
         self.binary(BinaryOperator::Equals, other)
     }
 
+    /// `{self} != {other}`
     pub fn not_equals(self, other: Self) -> Self {
         self.binary(BinaryOperator::NotEquals, other)
     }
 
+    /// `{self} < {other}`
     pub fn less_than(self, other: Self) -> Self {
         self.binary(BinaryOperator::Less, other)
     }
 
+    /// `{self} <= {other}`
     pub fn less_equals(self, other: Self) -> Self {
         self.binary(BinaryOperator::LessOrEquals, other)
     }
 
+    /// `{self} > {other}`
     pub fn greater_than(self, other: Self) -> Self {
         self.binary(BinaryOperator::Greater, other)
     }
 
+    /// `{self} >= {other}`
     pub fn greater_equals(self, other: Self) -> Self {
         self.binary(BinaryOperator::GreaterOrEquals, other)
     }
 
+    /// `{self} LIKE {other}`
     pub fn like(self, other: Self) -> Self {
         self.binary(BinaryOperator::Like, other)
     }
 
+    /// `{self} NOT LIKE {other}`
     pub fn not_like(self, other: Self) -> Self {
         self.binary(BinaryOperator::NotLike, other)
     }
 
+    /// `{self} ILIKE {other}`
     #[cfg(feature = "postgres-only")]
     pub fn ilike(self, other: Self) -> Self {
         self.binary(BinaryOperator::ILike, other)
     }
 
+    /// `{self} NOT ILIKE {other}`
     #[cfg(feature = "postgres-only")]
     pub fn not_ilike(self, other: Self) -> Self {
         self.binary(BinaryOperator::NotILike, other)
     }
 
+    /// `{args} OR {args} ...`
     pub fn or(args: impl IntoIterator<Item = Self>) -> Option<Self> {
         Self::nary(NaryOperator::Or, args)
     }
 
+    /// `{args} AND {args} ...`
     pub fn and(args: impl IntoIterator<Item = Self>) -> Option<Self> {
         Self::nary(NaryOperator::And, args)
     }
 
+    /// Constructs a unary expression
     pub fn unary(self, op: UnaryOperator) -> Self {
         Self {
             sql: sql::Expr::Unary(ExprUnary {
@@ -108,6 +128,7 @@ impl<'a> Expr<'a> {
         }
     }
 
+    /// Constructs a binary expression
     pub fn binary(self, op: BinaryOperator, other: Self) -> Self {
         Self {
             sql: sql::Expr::Binary(ExprBinary {
@@ -117,6 +138,7 @@ impl<'a> Expr<'a> {
         }
     }
 
+    /// Constructs a ternary expression
     pub fn ternary(self, op: TernaryOperator, fst_other: Self, snd_other: Self) -> Self {
         Self {
             sql: sql::Expr::Ternary(ExprTernary {
@@ -126,6 +148,7 @@ impl<'a> Expr<'a> {
         }
     }
 
+    /// Constructs an n-ary expression
     pub fn nary(op: NaryOperator, args: impl IntoIterator<Item = Self>) -> Option<Self> {
         let args: Vec<_> = args.into_iter().map(|x| x.sql).collect();
         if args.is_empty() {
@@ -137,6 +160,11 @@ impl<'a> Expr<'a> {
         }
     }
 
+    /// Unwraps `self` assuming it has already been prepared
+    ///
+    /// It is a logic bug to call this method
+    /// if there is an unprepared column anywhere in the expr tree.
+    /// This is asserted on debug builds.
     pub(crate) fn assume_prepared(mut self) -> sql::Expr<'a> {
         debug_assert!({
             let mut all_prepared = true;
@@ -155,6 +183,7 @@ impl<'a> Expr<'a> {
         self.sql
     }
 
+    /// Unwraps `self` preparing all columns in the expr tree
     pub(crate) fn prepare(mut self, ctx: &mut QueryContext) -> sql::Expr<'a> {
         self.visit_leaves(|column_or_value| {
             let ColumnOrValue::Column(column) = column_or_value else {
@@ -171,6 +200,9 @@ impl<'a> Expr<'a> {
         self.sql
     }
 
+    /// Calls `visitor` for all leaves in the expr tree.
+    ///
+    /// This method does not guarantee any traversal order.
     pub(crate) fn visit_leaves(&mut self, mut visitor: impl FnMut(&mut ColumnOrValue)) {
         let mut stack = vec![&mut self.sql];
         while let Some(expr) = stack.pop() {
@@ -184,6 +216,7 @@ impl<'a> Expr<'a> {
         }
     }
 
+    /// Constructs a prepared column
     pub(crate) fn prepared_column(column: ColumnName, table_alias: &str) -> Self {
         Self {
             sql: sql::Expr::Leaf(ColumnOrValue::Column(ExprColumn::prepared(
@@ -193,6 +226,7 @@ impl<'a> Expr<'a> {
         }
     }
 
+    /// Constructs an MCF's unprepared columns
     pub(crate) fn mcf_columns<I: FieldProxyImpl>(
         _field: FieldProxy<I>,
     ) -> impl Iterator<Item = Self> {
@@ -218,13 +252,46 @@ impl<'a> From<Value<'a>> for Expr<'a> {
     }
 }
 
+/// `rorm-sql`'s `Joins` using `rorm`'s [`ExprLeaf`] impl
 pub type Joins<'a> = rorm_db::sql::join_table::Joins<ColumnOrValue<'a>>;
+
+/// `rorm-sql`'s `Join` using `rorm`'s [`ExprLeaf`] impl
 pub type Join<'a> = rorm_db::sql::join_table::Join<ColumnOrValue<'a>>;
 
+/// `rorm`'s [`ExprLeaf`] implementation
+///
+/// Part of [`Expr`].
+///
+/// Difference to `rorm-sql`:
+/// - values may be owned
+/// - columns support implicit joins
 pub enum ColumnOrValue<'a> {
+    /// A column
     Column(ExprColumn),
+
+    /// A value
     Value(Value<'a>),
 }
+
+impl<'a> From<Value<'a>> for ColumnOrValue<'a> {
+    fn from(value: Value<'a>) -> Self {
+        Self::Value(value)
+    }
+}
+
+impl<'a, I: FieldProxyImpl> From<FieldProxy<I>> for ColumnOrValue<'a> {
+    fn from(_value: FieldProxy<I>) -> Self {
+        Self::Column(ExprColumn::unprepared::<I::Path>(<I::Field as Field>::NAME))
+    }
+}
+
+/// A column
+///
+/// Part of [`ColumnOrValue`].
+///
+/// It has two state:
+/// - unprepared: might contain an implicit join; needs processing before building sql
+/// - prepared: any implicit join has been handled; ready for sql
 pub struct ExprColumn {
     name: ColumnName,
     alias: ExprColumnTable,
@@ -235,13 +302,8 @@ enum ExprColumnTable {
     Prepared(Box<str>),
 }
 
-impl<'a> From<Value<'a>> for ColumnOrValue<'a> {
-    fn from(value: Value<'a>) -> Self {
-        Self::Value(value)
-    }
-}
-
 impl ExprColumn {
+    /// Constructs a "prepared" column
     pub(crate) fn prepared(column: ColumnName, table_alias: &str) -> Self {
         ExprColumn {
             name: column,
@@ -249,17 +311,12 @@ impl ExprColumn {
         }
     }
 
+    /// Constructs an "unprepared" column
     pub(crate) fn unprepared<P: Path>(column: ColumnName) -> Self {
         ExprColumn {
             name: column,
             alias: ExprColumnTable::Unprepared(|ctx| P::add_to_context(ctx)),
         }
-    }
-}
-
-impl<'a, I: FieldProxyImpl> From<FieldProxy<I>> for ColumnOrValue<'a> {
-    fn from(_value: FieldProxy<I>) -> Self {
-        Self::Column(ExprColumn::unprepared::<I::Path>(<I::Field as Field>::NAME))
     }
 }
 
@@ -280,6 +337,9 @@ impl ExprLeaf for ColumnOrValue<'_> {
     }
 }
 
+/// Combine several boolean [`Expr`]s into a single one using "OR".
+///
+/// It takes a variadic number of expressions (min 1).
 #[macro_export]
 macro_rules! and {
     ($($expr:expr),+ $(,)?) => {
@@ -287,6 +347,9 @@ macro_rules! and {
     };
 }
 
+/// Combine several boolean [`Expr`]s into a single one using "AND".
+///
+/// It takes a variadic number of expressions (min 1).
 #[macro_export]
 macro_rules! or {
     ($($expr:expr),+ $(,)?) => {
