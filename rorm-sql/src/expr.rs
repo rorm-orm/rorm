@@ -263,7 +263,7 @@ impl<Leaf: ExprLeaf> BuildSql for ExprBinary<Leaf> {
         }
         #[cfg(feature = "postgres-only")]
         if matches!(
-            self.operator,
+            self.op,
             BinaryOperator::EqualsAny | BinaryOperator::NotEqualsAny
         ) {
             builder.push_str(")");

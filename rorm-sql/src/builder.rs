@@ -3,7 +3,9 @@
 use std::fmt;
 use std::fmt::Write;
 
+#[cfg(feature = "postgres")]
 use crate::db_specific::postgres;
+#[cfg(feature = "sqlite")]
 use crate::db_specific::sqlite;
 use crate::value::NullType;
 use crate::value::Value;
