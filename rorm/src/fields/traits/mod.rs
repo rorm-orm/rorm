@@ -86,7 +86,7 @@ pub trait Columns {
     sealed!(trait);
 
     /// Array of length `NUM` to store columns' information in
-    type Array<T>: IntoIterator<Item = T>;
+    type Array<T>: IntoIterator<Item = T> + AsRef<[T]>;
 
     /// Calls [`array::map`] on the generic array types produced by [`Self::Array<T>`](Self::Array)
     fn map<T, U>(array: Self::Array<T>, f: impl FnMut(T) -> U) -> Self::Array<U>;

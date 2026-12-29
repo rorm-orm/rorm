@@ -110,7 +110,7 @@ fn main() {
     });
     assert_eq!(
         sql,
-        r#"SELECT "px"."id" FROM "px" ORDER BY "px"."pos_x", "px"."pos_y", "px"."id", "px"."color_r" DESC, "px"."color_g" DESC, "px"."color_b" DESC;"#
+        r#"SELECT "px"."id" FROM "px" ORDER BY "px".pos_x, "px".pos_y, "px".id, "px".color_r DESC, "px".color_g DESC, "px".color_b DESC;"#
     );
 
     let sql = get_sql(DBImpl::Postgres, |db| async move {

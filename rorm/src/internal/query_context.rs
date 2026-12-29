@@ -327,10 +327,10 @@ impl QueryContext<'_> {
                     table_name: <<F as PathField>::ChildField as Field>::Model::TABLE,
                     join_alias: path_id.clone(),
                     join_condition: Expr::equals(
-                        Expr::prepared_column(&<F as PathField>::ChildField::NAME, alias),
+                        Expr::prepared_column(<F as PathField>::ChildField::NAME, &alias),
                         Expr::prepared_column(
-                            &<F as PathField>::ParentField::NAME,
-                            self.join_aliases.get(&parent_id).unwrap().clone(),
+                            <F as PathField>::ParentField::NAME,
+                            self.join_aliases.get(&parent_id).unwrap(),
                         ),
                     ),
                 }
@@ -339,8 +339,8 @@ impl QueryContext<'_> {
         path_id
     }
 
-    pub(crate) fn get_join_alias(&self, path_id: &PathId) -> String {
-        self.join_aliases.get(path_id).unwrap().clone()
+    pub(crate) fn get_join_alias(&self, path_id: &PathId) -> &str {
+        self.join_aliases.get(path_id).unwrap()
     }
 }
 

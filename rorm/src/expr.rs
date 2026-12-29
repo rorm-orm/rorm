@@ -162,7 +162,7 @@ impl<'a> Expr<'a> {
             };
 
             let path_id = f(ctx);
-            column.alias = ExprColumnTable::Prepared(ctx.get_join_alias(&path_id));
+            column.alias = ExprColumnTable::Prepared(ctx.get_join_alias(&path_id).into());
         });
         self.sql
     }
@@ -180,13 +180,21 @@ impl<'a> Expr<'a> {
         }
     }
 
-    pub(crate) fn prepared_column(column: &'static ColumnName, table_alias: String) -> Self {
+    pub(crate) fn prepared_column(column: ColumnName, table_alias: &str) -> Self {
         Self {
-            sql: sql::Expr::Leaf(ColumnOrValue::Column(ExprColumn {
-                name: column,
-                alias: ExprColumnTable::Prepared(table_alias),
-            })),
+            sql: sql::Expr::Leaf(ColumnOrValue::Column(ExprColumn::prepared(
+                column,
+                table_alias,
+            ))),
         }
+    }
+
+    pub(crate) fn mcf_columns<I: FieldProxyImpl>(
+        _field: FieldProxy<I>,
+    ) -> impl Iterator<Item = Self> {
+        I::Field::EFFECTIVE_NAMES.into_iter().map(|x| Self {
+            sql: sql::Expr::Leaf(ColumnOrValue::Column(ExprColumn::unprepared::<I::Path>(x))),
+        })
     }
 }
 
@@ -214,13 +222,13 @@ pub enum ColumnOrValue<'a> {
     Value(Value<'a>),
 }
 pub struct ExprColumn {
-    name: &'static ColumnName,
+    name: ColumnName,
     alias: ExprColumnTable,
 }
 
 enum ExprColumnTable {
     Unprepared(fn(&mut QueryContext) -> PathId),
-    Prepared(String),
+    Prepared(Box<str>),
 }
 
 impl<'a> From<Value<'a>> for ColumnOrValue<'a> {
@@ -229,12 +237,25 @@ impl<'a> From<Value<'a>> for ColumnOrValue<'a> {
     }
 }
 
+impl ExprColumn {
+    pub(crate) fn prepared(column: ColumnName, table_alias: &str) -> Self {
+        ExprColumn {
+            name: column,
+            alias: ExprColumnTable::Prepared(table_alias.into()),
+        }
+    }
+
+    pub(crate) fn unprepared<P: Path>(column: ColumnName) -> Self {
+        ExprColumn {
+            name: column,
+            alias: ExprColumnTable::Unprepared(|ctx| P::add_to_context(ctx)),
+        }
+    }
+}
+
 impl<'a, I: FieldProxyImpl> From<FieldProxy<I>> for ColumnOrValue<'a> {
     fn from(_value: FieldProxy<I>) -> Self {
-        Self::Column(ExprColumn {
-            name: &<I::Field as Field>::NAME,
-            alias: ExprColumnTable::Unprepared(|ctx| <I::Path as Path>::add_to_context(ctx)),
-        })
+        Self::Column(ExprColumn::unprepared::<I::Path>(<I::Field as Field>::NAME))
     }
 }
 
@@ -247,7 +268,7 @@ impl ExprLeaf for ColumnOrValue<'_> {
                     panic!();
                 };
                 sql::ColumnOrValue::Column {
-                    column_name: x.name,
+                    column_name: &x.name,
                     table_name: Some(table_name),
                 }
             }
@@ -267,4 +288,18 @@ macro_rules! or {
     ($($expr:expr),+ $(,)?) => {
         $crate::expr::Expr::or([$($expr),+]).expect("More than one item")
     };
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::expr::ColumnOrValue;
+    use crate::expr::Expr;
+    use crate::expr::ExprColumn;
+
+    #[test]
+    fn expr_sizes() {
+        assert_eq!(size_of::<ExprColumn>(), 80);
+        assert_eq!(size_of::<ColumnOrValue>(), 80);
+        assert_eq!(size_of::<Expr>(), 88);
+    }
 }

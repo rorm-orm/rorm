@@ -226,7 +226,8 @@ where
     where
         I: FieldProxyImpl<Path: Path<Origin = S::Model>>,
     {
-        self.order_by.push((field.into(), order));
+        self.order_by
+            .extend(Expr::mcf_columns(field).map(|x| (x, order)));
         self
     }
 
