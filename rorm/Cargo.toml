@@ -38,9 +38,6 @@ toml = { version = "~1", optional = true }
 # Macro using linker magic to collect items from different code locations into a slice
 linkme = { version = "~0.3" } # Used to collect all models declared by any crate part of the final binary
 
-# Macro implemeting pin-projection
-pin-project = { version = "~1" } # Used to wrap futures and streams which are !Unpin
-
 # Mac address support (postgres-only)
 mac_address = { version = "~1", optional = true }
 

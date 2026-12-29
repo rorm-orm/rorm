@@ -3,8 +3,12 @@
 use std::ops::Range;
 use std::ops::RangeInclusive;
 use std::ops::Sub;
+use std::pin::Pin;
+use std::task::Context;
+use std::task::Poll;
 
 use rorm_db::database;
+use rorm_db::database::LimitClause;
 use rorm_db::error::Error;
 use rorm_db::executor::Executor;
 use rorm_db::executor::FetchAll;
@@ -17,10 +21,12 @@ use rorm_db::sql::select::LockAcquire;
 use rorm_db::sql::select::LockStrength;
 #[cfg(feature = "postgres-only")]
 use rorm_db::sql::select::LockingClause;
+use rorm_db::sql::select::Ordering;
 
 use crate::crud::builder::ConditionMarker;
 use crate::crud::decoder::Decoder;
 use crate::crud::selector::Selector;
+use crate::expr::Expr;
 use crate::fields::proxy::FieldProxy;
 use crate::fields::proxy::FieldProxyImpl;
 use crate::internal::query_context::QueryContext;
@@ -313,11 +319,8 @@ where
     }
 
     /// Retrieve and decode the query as a stream
-    pub fn stream<'stream>(self) -> QueryStream<'stream, 'c, S::Decoder>
+    pub fn stream(self) -> QueryStream<'e, S::Decoder>
     where
-        'e: 'stream,
-        'c: 'stream,
-        S: 'stream,
         LO: LimitMarker,
     {
         let mut ctx = QueryContext::new();
@@ -327,8 +330,9 @@ where
             modify(&mut ctx);
         }
 
-        QueryStream::new(decoder, ctx, move |ctx| {
-            database::query::<_, FetchStream>(
+        QueryStream {
+            decoder,
+            stream: database::query::<_, FetchStream>(
                 self.executor,
                 S::Model::TABLE,
                 ctx.get_selects(),
@@ -339,8 +343,8 @@ where
                 self.distinct,
                 #[cfg(feature = "postgres-only")]
                 self.locking_clause,
-            )
-        })
+            ),
+        }
     }
 
     /// Retrieve and decode exactly one matching row
@@ -405,80 +409,22 @@ where
     }
 }
 
-/// Sadly ouroboros doesn't handle the lifetime bounds required for the QueryStream very well.
-/// This module's code is copied from ouroboros' expanded macro and the tailored to fit the lifetime bounds.
-mod query_stream {
-    use std::pin::Pin;
-    use std::task::Context;
-    use std::task::Poll;
+/// Stream returned by [`QueryBuilder::stream`]
+pub struct QueryStream<'exe, D> {
+    decoder: D,
+    stream: FetchStream<'exe>,
+}
+impl<D> Unpin for QueryStream<'_, D> {}
+impl<D: Decoder> futures_core::Stream for QueryStream<'_, D> {
+    type Item = Result<D::Result, Error>;
 
-    use rorm_db::Error;
-
-    use crate::crud::decoder::Decoder;
-    use crate::internal::query_context::QueryContext;
-
-    /// Self-referential struct storing the query's data next to the stream which borrows it.
-    ///
-    /// ## Lifetimes
-    /// - `'this` is the self-referential struct's lifetime
-    /// - `'cond` is the [`dyn Condition<'cond>`](Condition)'s lifetime
-    ///     which needs to be separate from `'this` because it is invariant.
-    #[pin_project::pin_project]
-    #[allow(dead_code)] // The field's are never "read" because they are aliased before being assigned to the struct
-    pub struct QueryStream<'this, 'cond: 'this, D> {
-        decoder: D,
-
-        ctx: Box<QueryContext<'cond>>,
-
-        #[pin]
-        stream: rorm_db::executor::FetchStream<'this>,
-    }
-
-    impl<'this, 'cond: 'this, D> QueryStream<'this, 'cond, D> {
-        pub(crate) fn new(
-            decoder: D,
-            ctx: QueryContext<'cond>,
-            stream_builder: impl FnOnce(
-                &'this QueryContext<'cond>,
-            ) -> rorm_db::executor::FetchStream<'this>,
-        ) -> Self {
-            unsafe fn change_lifetime<'old, 'new: 'old, T: 'new + ?Sized>(
-                data: &'old T,
-            ) -> &'new T {
-                &*(data as *const _)
-            }
-
-            unsafe {
-                let ctx = Box::new(ctx);
-                let ctx_ref: &'this QueryContext<'cond> = change_lifetime(ctx.as_ref());
-
-                let stream = stream_builder(ctx_ref);
-
-                Self {
-                    ctx,
-                    decoder,
-                    stream,
-                }
-            }
-        }
-    }
-
-    impl<D: Decoder> futures_core::Stream for QueryStream<'_, '_, D> {
-        type Item = Result<D::Result, Error>;
-
-        fn poll_next(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
-            let mut projection = self.project();
-            projection.stream.as_mut().poll_next(cx).map(|option| {
-                option.map(|result| result.and_then(|row| Ok(projection.decoder.decode(&row)?)))
-            })
-        }
+    fn poll_next(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        let this = self.get_mut();
+        Pin::new(&mut this.stream).poll_next(cx).map(|option| {
+            option.map(|result| result.and_then(|row| Ok(this.decoder.decode(&row)?)))
+        })
     }
 }
-use query_stream::QueryStream;
-use rorm_db::database::LimitClause;
-use rorm_db::sql::select::Ordering;
-
-use crate::expr::Expr;
 
 /// Finite alternative to [`RangeBounds`](std::ops::RangeBounds)
 ///
