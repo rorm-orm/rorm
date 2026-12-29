@@ -7,7 +7,6 @@ use std::pin::Pin;
 use std::task::Context;
 use std::task::Poll;
 
-use rorm_db::database::LimitClause;
 use rorm_db::error::Error;
 use rorm_db::executor::Executor;
 use rorm_db::executor::FetchGeneric;
@@ -24,7 +23,7 @@ use rorm_db::sql::select::OrderBy;
 use rorm_db::sql::select::Ordering;
 use rorm_db::sql::select::Select;
 
-use crate::crud::builder::ConditionMarker;
+use crate::crud::builder::BuilderMarker;
 use crate::crud::decoder::Decoder;
 use crate::crud::selector::Selector;
 use crate::expr::Expr;
@@ -33,7 +32,6 @@ use crate::fields::proxy::FieldProxyImpl;
 use crate::internal::query_context::QueryContext;
 use crate::internal::relation_path::Path;
 use crate::model::Model;
-use crate::sealed;
 
 /// Create a SELECT query.
 ///
@@ -107,7 +105,7 @@ use crate::sealed;
 ///     }
 /// }
 /// ```
-pub fn query<'ex, E, S>(executor: E, selector: S) -> QueryBuilder<E, S, (), ()>
+pub fn query<'ex, E, S>(executor: E, selector: S) -> QueryBuilder<E, S, (), (), ()>
 where
     E: Executor<'ex>,
     S: Selector,
@@ -116,7 +114,8 @@ where
         executor,
         selector,
         condition: (),
-        lim_off: (),
+        limit: (),
+        offset: (),
         order_by: Vec::new(),
 
         distinct: false,
@@ -147,11 +146,12 @@ where
 ///
 ///     An optional limit and or offset to control the amount of queried rows.
 #[must_use]
-pub struct QueryBuilder<E, S, C, LO> {
+pub struct QueryBuilder<E, S, C, L, O> {
     executor: E,
     selector: S,
     condition: C,
-    lim_off: LO,
+    limit: L,
+    offset: O,
     order_by: Vec<(Expr<'static>, Ordering)>,
 
     distinct: bool,
@@ -161,58 +161,47 @@ pub struct QueryBuilder<E, S, C, LO> {
     locking_clause: (),
 }
 
-impl<E, S, LO> QueryBuilder<E, S, (), LO> {
-    /// Add a condition to the query
-    pub fn condition<'a>(self, condition: Expr<'a>) -> QueryBuilder<E, S, Expr<'a>, LO> {
+impl<E, S, L, O> QueryBuilder<E, S, (), L, O> {
+    /// Adds a condition to the query
+    pub fn condition<'a>(self, condition: Expr<'a>) -> QueryBuilder<E, S, Expr<'a>, L, O> {
         #[rustfmt::skip]
-        let QueryBuilder { executor, selector, lim_off, order_by, distinct, locking_clause, .. } = self;
+        let QueryBuilder { executor, selector, limit, offset, order_by, distinct, locking_clause, .. } = self;
         #[rustfmt::skip]
-        return QueryBuilder { executor, selector, condition, lim_off, order_by, distinct, locking_clause };
+        return QueryBuilder { executor, selector, condition, limit, offset, order_by, distinct, locking_clause };
     }
 }
 
-impl<E, S, C, O> QueryBuilder<E, S, C, O>
-where
-    O: OffsetMarker,
-{
-    /// Add a limit to the query
-    pub fn limit(self, limit: u64) -> QueryBuilder<E, S, C, Limit<O>> {
+impl<E, S, C, O> QueryBuilder<E, S, C, (), O> {
+    /// Adds a limit to the query
+    pub fn limit(self, limit: u64) -> QueryBuilder<E, S, C, u64, O> {
         #[rustfmt::skip]
-        let QueryBuilder { executor, selector, condition,  lim_off, order_by, distinct, locking_clause } = self;
+        let QueryBuilder { executor, selector, condition,  offset, order_by, distinct, locking_clause, .. } = self;
         #[rustfmt::skip]
-        return QueryBuilder { executor, selector, condition, lim_off: Limit { limit, offset: lim_off }, order_by, distinct, locking_clause };
+        return QueryBuilder { executor, selector, condition, limit, offset, order_by, distinct, locking_clause };
     }
 }
 
-impl<E, S, C, LO> QueryBuilder<E, S, C, LO>
-where
-    LO: AcceptsOffset,
-{
-    /// Add a offset to the query
-    pub fn offset(self, offset: u64) -> QueryBuilder<E, S, C, LO::Result> {
+impl<E, S, C, L> QueryBuilder<E, S, C, L, ()> {
+    /// Adds an offset to the query
+    pub fn offset(self, offset: u64) -> QueryBuilder<E, S, C, L, u64> {
         #[rustfmt::skip]
-        let QueryBuilder { executor, selector, condition, lim_off, order_by, distinct, locking_clause, .. } = self;
-        let lim_off = lim_off.add_offset(offset);
+        let QueryBuilder { executor, selector, condition, limit, order_by, distinct, locking_clause, .. } = self;
         #[rustfmt::skip]
-        return QueryBuilder { executor, selector, condition, lim_off, order_by, distinct, locking_clause, };
+        return QueryBuilder { executor, selector, condition, limit, offset, order_by, distinct, locking_clause };
     }
 }
 
-impl<E, S, C> QueryBuilder<E, S, C, ()> {
-    /// Add a offset to the query
-    pub fn range(self, range: impl FiniteRange<u64>) -> QueryBuilder<E, S, C, Limit<u64>> {
+impl<E, S, C> QueryBuilder<E, S, C, (), ()> {
+    /// Adds a limit and offset to the query
+    pub fn range(self, range: impl FiniteRange<u64>) -> QueryBuilder<E, S, C, u64, u64> {
         #[rustfmt::skip]
         let QueryBuilder { executor, selector, condition, order_by, distinct, locking_clause,  .. } = self;
-        let limit = Limit {
-            limit: range.len(),
-            offset: range.start(),
-        };
         #[rustfmt::skip]
-        return QueryBuilder { executor, selector, condition, lim_off: limit, distinct, locking_clause, order_by, };
+        return QueryBuilder { executor, selector, condition, limit: range.len(), offset: range.start(), distinct, locking_clause, order_by };
     }
 }
 
-impl<E, S, C, LO> QueryBuilder<E, S, C, LO>
+impl<E, S, C, L, O> QueryBuilder<E, S, C, L, O>
 where
     S: Selector,
 {
@@ -258,14 +247,14 @@ where
     }
 }
 
-impl<E, S, C, LO> QueryBuilder<E, S, C, LO> {
+impl<E, S, C, L, O> QueryBuilder<E, S, C, L, O> {
     /// Eliminate duplicate rows
     pub fn distinct(mut self) -> Self {
         self.distinct = true;
         self
     }
 }
-impl<E, S, C, LO> QueryBuilder<E, S, C, LO> {
+impl<E, S, C, L, O> QueryBuilder<E, S, C, L, O> {
     /// Specify how returned rows are locked.
     ///
     /// This is mostly useful while using a transaction.
@@ -277,21 +266,45 @@ impl<E, S, C, LO> QueryBuilder<E, S, C, LO> {
     }
 }
 
-impl<'e, 'c, E, S, C, LO> QueryBuilder<E, S, C, LO>
+impl<'e, 'c, E, S, C, O> QueryBuilder<E, S, C, (), O>
 where
     E: Executor<'e>,
     S: Selector,
-    C: ConditionMarker<'c>,
+    C: BuilderMarker<Expr<'c>>,
+    O: BuilderMarker<u64>,
+{
+    /// Retrieve and decode exactly one matching row
+    ///
+    /// An error is returned if no value could be retrieved.
+    pub async fn one(self) -> Result<S::Result, Error> {
+        let (fetch, decoder) = self.query(Some(1));
+        let row = fetch.one().await?;
+        Ok(decoder.decode(&row)?)
+    }
+
+    /// Try to retrieve and decode a matching row
+    pub async fn optional(self) -> Result<Option<S::Result>, Error> {
+        let (fetch, decoder) = self.query(Some(1));
+        let row = fetch.optional().await?;
+        match row {
+            None => Ok(None),
+            Some(row) => Ok(Some(decoder.decode(&row)?)),
+        }
+    }
+}
+
+impl<'e, 'c, E, S, C, L, O> QueryBuilder<E, S, C, L, O>
+where
+    E: Executor<'e>,
+    S: Selector,
+    C: BuilderMarker<Expr<'c>>,
+    L: BuilderMarker<u64> + Copy,
+    O: BuilderMarker<u64>,
 {
     /// Retrieve and decode all matching rows
-    pub async fn all(self) -> Result<Vec<S::Result>, Error>
-    where
-        LO: LimitMarker,
-    {
-        let (fetch, decoder) = self.query(|x| {
-            x.into_option()
-                .map_or_default(|x| [Some(x.limit), x.offset])
-        });
+    pub async fn all(self) -> Result<Vec<S::Result>, Error> {
+        let limit = self.limit;
+        let (fetch, decoder) = self.query(limit.into_opt());
         let rows = fetch.all().await?;
         rows.into_iter()
             .map(|x| decoder.decode(&x).map_err(Into::into))
@@ -299,54 +312,16 @@ where
     }
 
     /// Retrieve and decode the query as a stream
-    pub fn stream(self) -> QueryStream<'e, S::Decoder>
-    where
-        LO: LimitMarker,
-    {
-        let (fetch, decoder) = self.query(|x| {
-            x.into_option()
-                .map_or_default(|x| [Some(x.limit), x.offset])
-        });
+    pub fn stream(self) -> QueryStream<'e, S::Decoder> {
+        let limit = self.limit;
+        let (fetch, decoder) = self.query(limit.into_opt());
         QueryStream {
             decoder,
             stream: fetch.stream(),
         }
     }
 
-    /// Retrieve and decode exactly one matching row
-    ///
-    /// An error is returned if no value could be retrieved.
-    pub async fn one(self) -> Result<S::Result, Error>
-    where
-        LO: OffsetMarker,
-    {
-        let (fetch, decoder) = self.query(|x| [Some(1), x.into_option()]);
-        let row = fetch.one().await?;
-        Ok(decoder.decode(&row)?)
-    }
-
-    /// Try to retrieve and decode a matching row
-    pub async fn optional(self) -> Result<Option<S::Result>, Error>
-    where
-        LO: OffsetMarker,
-    {
-        let (fetch, decoder) = self.query(|x| [Some(1), x.into_option()]);
-        let row = fetch.optional().await?;
-        match row {
-            None => Ok(None),
-            Some(row) => Ok(Some(decoder.decode(&row)?)),
-        }
-    }
-
-    fn query(
-        self,
-        lim_off_fn: impl FnOnce(LO) -> [Option<u64>; 2],
-    ) -> (FetchGeneric<'e>, S::Decoder)
-    where
-        LO: LimOffMarker,
-    {
-        let [limit, offset] = lim_off_fn(self.lim_off);
-
+    fn query(self, limit: Option<u64>) -> (FetchGeneric<'e>, S::Decoder) {
         let mut ctx = QueryContext::new();
         let decoder = self.selector.select(&mut ctx);
         let condition = self.condition.into_opt().map(|x| x.prepare(&mut ctx));
@@ -368,7 +343,7 @@ where
             condition,
             order_by,
             limit,
-            offset,
+            offset: self.offset.into_opt(),
             #[cfg(feature = "postgres-only")]
             locking_clause,
         };
@@ -434,101 +409,5 @@ impl FiniteRange<u64> for RangeInclusive<u64> {
 
     fn end(&self) -> u64 {
         *self.end() + 1
-    }
-}
-
-/// Unification of [`LimitMarker`] and [`OffsetMarker`]
-pub trait LimOffMarker: 'static {
-    sealed!(trait);
-}
-impl LimOffMarker for () {
-    sealed!(impl);
-}
-impl<O: OffsetMarker> LimOffMarker for Limit<O> {
-    sealed!(impl);
-}
-impl LimOffMarker for u64 {
-    sealed!(impl);
-}
-
-/// Marker for the generic parameter storing a limit.
-///
-/// Valid values are `()`, `Limit<()>` and `Limit<u64>`.
-pub trait LimitMarker: LimOffMarker {
-    sealed!(trait);
-
-    /// Convert the generic limit into [`Option<LimitClause>`]
-    fn into_option(self) -> Option<LimitClause>;
-}
-impl LimitMarker for () {
-    sealed!(impl);
-
-    fn into_option(self) -> Option<LimitClause> {
-        None
-    }
-}
-/// A query limit and optional offset
-pub struct Limit<O: OffsetMarker> {
-    /// Number of rows to query
-    limit: u64,
-
-    /// Optional offset to begin query at
-    offset: O,
-}
-impl<O: OffsetMarker> LimitMarker for Limit<O> {
-    sealed!(impl);
-
-    fn into_option(self) -> Option<LimitClause> {
-        Some(LimitClause {
-            limit: self.limit,
-            offset: self.offset.into_option(),
-        })
-    }
-}
-
-/// Unification of `()` and `Limit<()>`
-pub trait AcceptsOffset: LimOffMarker {
-    sealed!(trait);
-
-    /// The resulting type i.e. `u64` or `Limit<u64>`
-    type Result: LimOffMarker;
-    /// "Add" the offset to the type
-    fn add_offset(self, offset: u64) -> Self::Result;
-}
-impl AcceptsOffset for () {
-    sealed!(impl);
-    type Result = u64;
-    fn add_offset(self, offset: u64) -> Self::Result {
-        offset
-    }
-}
-impl AcceptsOffset for Limit<()> {
-    sealed!(impl);
-    type Result = Limit<u64>;
-    fn add_offset(self, offset: u64) -> Self::Result {
-        let Limit { limit, offset: _ } = self;
-        Limit { limit, offset }
-    }
-}
-
-/// Marker for the generic parameter storing a limit's offset.
-///
-/// Valid values are `()` and `u64`.
-pub trait OffsetMarker: LimOffMarker {
-    sealed!(trait);
-
-    /// Convert the generic offset into [`Option<u64>`]
-    fn into_option(self) -> Option<u64>;
-}
-impl OffsetMarker for () {
-    sealed!(impl);
-    fn into_option(self) -> Option<u64> {
-        None
-    }
-}
-impl OffsetMarker for u64 {
-    sealed!(impl);
-    fn into_option(self) -> Option<u64> {
-        Some(self)
     }
 }

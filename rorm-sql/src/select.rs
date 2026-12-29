@@ -151,10 +151,14 @@ impl<Leaf: ExprLeaf> BuildSql for Select<Leaf> {
 
         if let Some(limit) = self.limit {
             builder.push_fmt(format_args!(" LIMIT {limit}"));
-            if let Some(offset) = self.offset {
-                builder.push_fmt(format_args!(" OFFSET {offset}"));
-            }
         };
+        if let Some(offset) = self.offset {
+            if builder.is_sqlite() && self.limit.is_none() {
+                // LIMIT is syntactically required, but any negative number means "no limit"
+                builder.push_str(" LIMIT -1");
+            }
+            builder.push_fmt(format_args!(" OFFSET {offset}"));
+        }
 
         #[cfg(feature = "postgres-only")]
         if let Some(locking) = self.locking_clause {

@@ -3,27 +3,34 @@
 use crate::expr::Expr;
 use crate::sealed;
 
-/// Marker for the generic parameter storing an optional [`Condition`]
-pub trait ConditionMarker<'a>: Send {
+/// Marker for a generic parameter storing an optional [`T`]
+pub trait BuilderMarker<T = Self>: Send {
     sealed!(trait);
 
-    /// Calls [`Condition::build`] if `Self: Condition`
-    /// or returns `None` if `Self = ()`
-    fn into_opt(self) -> Option<Expr<'a>>;
+    #[doc(hidden)]
+    fn into_opt(self) -> Option<T>;
 }
 
-impl<'a> ConditionMarker<'a> for () {
+impl<T> BuilderMarker<T> for () {
     sealed!(impl);
 
-    fn into_opt(self) -> Option<Expr<'a>> {
+    fn into_opt(self) -> Option<T> {
         None
     }
 }
 
-impl<'a> ConditionMarker<'a> for Expr<'a> {
+impl<'a> BuilderMarker for Expr<'a> {
     sealed!(impl);
 
-    fn into_opt(self) -> Option<Expr<'a>> {
+    fn into_opt(self) -> Option<Self> {
+        Some(self)
+    }
+}
+
+impl<'a> BuilderMarker for u64 {
+    sealed!(impl);
+
+    fn into_opt(self) -> Option<Self> {
         Some(self)
     }
 }

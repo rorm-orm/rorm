@@ -4,13 +4,6 @@ use crate::executor::FetchOne;
 use crate::executor::FetchOptional;
 use crate::executor::FetchStream;
 
-pub struct LimitClause {
-    pub limit: u64,
-    pub offset: Option<Offset>,
-}
-
-pub type Offset = u64;
-
 /// Defines how [`query`](crate::database::query) returns its resulting rows.
 ///
 /// This trait is implemented on the following structs:
@@ -21,40 +14,40 @@ pub type Offset = u64;
 /// - [`FetchAll`] retrieves many rows in a vector
 pub trait QueryType<'exe>: From<FetchGeneric<'exe>> {
     #[doc(hidden)]
-    type LimitOrOffset;
+    type Limit;
 
     #[doc(hidden)]
-    fn get_limit_clause(input: Option<Self::LimitOrOffset>) -> Option<LimitClause>;
+    fn get_limit(input: Self::Limit) -> Option<u64>;
 }
 
 impl<'exe> QueryType<'exe> for FetchStream<'exe> {
-    type LimitOrOffset = LimitClause;
+    type Limit = Option<u64>;
 
-    fn get_limit_clause(limit: Option<Self::LimitOrOffset>) -> Option<LimitClause> {
+    fn get_limit(limit: Option<u64>) -> Option<u64> {
         limit
     }
 }
 
 impl<'exe> QueryType<'exe> for FetchAll<'exe> {
-    type LimitOrOffset = LimitClause;
+    type Limit = Option<u64>;
 
-    fn get_limit_clause(limit: Option<Self::LimitOrOffset>) -> Option<LimitClause> {
+    fn get_limit(limit: Option<u64>) -> Option<u64> {
         limit
     }
 }
 
 impl<'exe> QueryType<'exe> for FetchOptional<'exe> {
-    type LimitOrOffset = Offset;
+    type Limit = ();
 
-    fn get_limit_clause(offset: Option<Self::LimitOrOffset>) -> Option<LimitClause> {
-        Some(LimitClause { limit: 1, offset })
+    fn get_limit(_limit: ()) -> Option<u64> {
+        Some(1)
     }
 }
 
 impl<'exe> QueryType<'exe> for FetchOne<'exe> {
-    type LimitOrOffset = Offset;
+    type Limit = ();
 
-    fn get_limit_clause(offset: Option<Self::LimitOrOffset>) -> Option<LimitClause> {
-        Some(LimitClause { limit: 1, offset })
+    fn get_limit(_limit: ()) -> Option<u64> {
+        Some(1)
     }
 }

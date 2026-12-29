@@ -22,7 +22,6 @@ use tracing::warn;
 use crate::error::Error;
 use crate::executor::Executor;
 use crate::internal::any::AnyPool;
-pub use crate::query_type::LimitClause;
 pub use crate::query_type::QueryType;
 use crate::row::Row;
 use crate::transaction::Transaction;
@@ -142,11 +141,12 @@ impl Drop for Database {
 /// - `joins`: Join tables expressions.
 /// - `conditions`: Optional conditions to apply.
 /// - `order_by_clause`: Columns to order the rows by.
-/// - `limit`: Optional limit / offset to apply to the query.
-///   Depending on the query type, this is either [`LimitClause`](rorm_sql::limit_clause::LimitClause)
+/// - `limit`: Optional limit to apply to the query.
+///   Depending on the query type, this is either `Option<u64>`
 ///   (for [`FetchAll`](crate::executor::FetchAll) and [`FetchStream`](crate::executor::FetchStream))
-///   or a simple [`u64`]
+///   or `()`
 ///   (for [`FetchOne`](crate::executor::FetchOne) and [`FetchOptional`](crate::executor::FetchOptional)).
+/// - `offset`: Optional offset to apply to the query.
 #[allow(clippy::too_many_arguments)] // TODO: refactor this API, clippy is right
 pub fn query<'exe, Leaf: ExprLeaf, Q: QueryType<'exe>>(
     executor: impl Executor<'exe>,
@@ -155,16 +155,11 @@ pub fn query<'exe, Leaf: ExprLeaf, Q: QueryType<'exe>>(
     joins: Vec<Join<Leaf>>,
     condition: Option<Expr<Leaf>>,
     order_by: Vec<OrderBy<Leaf>>,
-    limit_of_offset: Option<Q::LimitOrOffset>,
+    limit: Q::Limit,
+    offset: Option<u64>,
     distinct: bool,
     #[cfg(feature = "postgres-only")] locking_clause: Option<LockingClause>,
 ) -> Q {
-    let mut limit = None;
-    let mut offset = None;
-    if let Some(x) = Q::get_limit_clause(limit_of_offset) {
-        limit = Some(x.limit);
-        offset = x.offset;
-    }
     let q = Select {
         distinct,
         exprs,
@@ -172,7 +167,7 @@ pub fn query<'exe, Leaf: ExprLeaf, Q: QueryType<'exe>>(
         joins,
         condition,
         order_by,
-        limit,
+        limit: Q::get_limit(limit),
         offset,
         #[cfg(feature = "postgres-only")]
         locking_clause,
