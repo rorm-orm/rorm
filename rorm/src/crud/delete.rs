@@ -2,14 +2,16 @@
 
 use std::marker::PhantomData;
 
-use rorm_db::database;
 use rorm_db::error::Error;
 use rorm_db::executor::Executor;
-use rorm_db::sql::join_table::Joins;
+use rorm_db::sql::builder::BuildSql;
+use rorm_db::sql::builder::SqlBuilder;
+use rorm_db::sql::delete::Delete;
 
 use crate::crud::selector::Selector;
-use crate::expr::ColumnOrValue;
 use crate::expr::Expr;
+use crate::expr::Joins;
+use crate::fields::utils::column_name::ColumnName;
 use crate::internal::field::SingleColumnField;
 use crate::internal::patch::IntoPatchCow;
 use crate::internal::patch::PatchCow;
@@ -164,22 +166,42 @@ where
     /// }
     /// ```
     pub async fn condition(self, condition: Expr<'_>) -> Result<u64, Error> {
-        let context = QueryContext::new();
-        let tables = context.get_joins();
-        database::delete(
+        delete_impl(
             self.executor,
             M::TABLE,
-            (!tables.is_empty()).then(|| Joins {
-                primary_key: M::Primary::EFFECTIVE_NAME.to_string(),
-                tables,
-            }),
-            Some(condition.sql),
+            M::Primary::EFFECTIVE_NAME,
+            Some(condition),
         )
         .await
     }
 
     /// Delete all rows
     pub async fn all(self) -> Result<u64, Error> {
-        database::delete::<ColumnOrValue>(self.executor, M::TABLE, None, None).await
+        delete_impl(self.executor, M::TABLE, M::Primary::EFFECTIVE_NAME, None).await
     }
+}
+async fn delete_impl<'a>(
+    db: impl Executor<'_>,
+    model: &str,
+    primary_key: ColumnName,
+    condition: Option<Expr<'a>>,
+) -> Result<u64, Error> {
+    let mut ctx = QueryContext::new();
+    let condition = condition.map(|x| x.prepare(&mut ctx));
+    let joins = ctx.take_joins();
+
+    let ast = Delete {
+        table: model.to_string(),
+        joins: (!joins.is_empty()).then(|| Joins {
+            primary_key: primary_key.to_string(),
+            tables: joins,
+        }),
+        condition,
+    };
+
+    let mut builder = SqlBuilder::new(db.dialect());
+    ast.push_to(&mut builder);
+    let (string, params) = builder.finish();
+
+    db.fetch_affected_rows(string, params).await
 }

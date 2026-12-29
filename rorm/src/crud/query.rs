@@ -7,14 +7,13 @@ use std::pin::Pin;
 use std::task::Context;
 use std::task::Poll;
 
-use rorm_db::database;
 use rorm_db::database::LimitClause;
 use rorm_db::error::Error;
 use rorm_db::executor::Executor;
-use rorm_db::executor::FetchAll;
-use rorm_db::executor::FetchOne;
-use rorm_db::executor::FetchOptional;
+use rorm_db::executor::FetchGeneric;
 use rorm_db::executor::FetchStream;
+use rorm_db::sql::builder::BuildSql;
+use rorm_db::sql::builder::SqlBuilder;
 #[cfg(feature = "postgres-only")]
 use rorm_db::sql::select::LockAcquire;
 #[cfg(feature = "postgres-only")]
@@ -22,6 +21,7 @@ use rorm_db::sql::select::LockStrength;
 #[cfg(feature = "postgres-only")]
 use rorm_db::sql::select::LockingClause;
 use rorm_db::sql::select::Ordering;
+use rorm_db::sql::select::Select;
 
 use crate::crud::builder::ConditionMarker;
 use crate::crud::decoder::Decoder;
@@ -293,29 +293,14 @@ where
     where
         LO: LimitMarker,
     {
-        let mut ctx = QueryContext::new();
-
-        let decoder = self.selector.select(&mut ctx);
-        for modify in self.modify_ctx {
-            modify(&mut ctx);
-        }
-
-        database::query::<_, FetchAll>(
-            self.executor,
-            S::Model::TABLE,
-            ctx.get_selects(),
-            ctx.get_joins(),
-            self.condition.into_opt().map(|x| x.sql),
-            ctx.get_order_bys(),
-            self.lim_off.into_option(),
-            self.distinct,
-            #[cfg(feature = "postgres-only")]
-            self.locking_clause,
-        )
-        .await?
-        .into_iter()
-        .map(|x| decoder.decode(&x).map_err(Into::into))
-        .collect::<Result<Vec<_>, _>>()
+        let (fetch, decoder) = self.query(|x| {
+            x.into_option()
+                .map_or_default(|x| [Some(x.limit), x.offset])
+        });
+        let rows = fetch.all().await?;
+        rows.into_iter()
+            .map(|x| decoder.decode(&x).map_err(Into::into))
+            .collect::<Result<Vec<_>, _>>()
     }
 
     /// Retrieve and decode the query as a stream
@@ -323,27 +308,13 @@ where
     where
         LO: LimitMarker,
     {
-        let mut ctx = QueryContext::new();
-
-        let decoder = self.selector.select(&mut ctx);
-        for modify in self.modify_ctx {
-            modify(&mut ctx);
-        }
-
+        let (fetch, decoder) = self.query(|x| {
+            x.into_option()
+                .map_or_default(|x| [Some(x.limit), x.offset])
+        });
         QueryStream {
             decoder,
-            stream: database::query::<_, FetchStream>(
-                self.executor,
-                S::Model::TABLE,
-                ctx.get_selects(),
-                ctx.get_joins(),
-                self.condition.into_opt().map(|x| x.sql),
-                ctx.get_order_bys(),
-                self.lim_off.into_option(),
-                self.distinct,
-                #[cfg(feature = "postgres-only")]
-                self.locking_clause,
-            ),
+            stream: fetch.stream(),
         }
     }
 
@@ -354,33 +325,30 @@ where
     where
         LO: OffsetMarker,
     {
-        let mut ctx = QueryContext::new();
-
-        let decoder = self.selector.select(&mut ctx);
-        for modify in self.modify_ctx {
-            modify(&mut ctx);
-        }
-
-        let row = database::query::<_, FetchOne>(
-            self.executor,
-            S::Model::TABLE,
-            ctx.get_selects(),
-            ctx.get_joins(),
-            self.condition.into_opt().map(|x| x.sql),
-            ctx.get_order_bys(),
-            self.lim_off.into_option(),
-            self.distinct,
-            #[cfg(feature = "postgres-only")]
-            self.locking_clause,
-        )
-        .await?;
-        decoder.decode(&row).map_err(Into::into)
+        let (fetch, decoder) = self.query(|x| [Some(1), x.into_option()]);
+        let row = fetch.one().await?;
+        Ok(decoder.decode(&row)?)
     }
 
     /// Try to retrieve and decode a matching row
     pub async fn optional(self) -> Result<Option<S::Result>, Error>
     where
         LO: OffsetMarker,
+    {
+        let (fetch, decoder) = self.query(|x| [Some(1), x.into_option()]);
+        let row = fetch.optional().await?;
+        match row {
+            None => Ok(None),
+            Some(row) => Ok(Some(decoder.decode(&row)?)),
+        }
+    }
+
+    fn query(
+        self,
+        lim_off_fn: impl FnOnce(LO) -> [Option<u64>; 2],
+    ) -> (FetchGeneric<'e>, S::Decoder)
+    where
+        LO: LimOffMarker,
     {
         let mut ctx = QueryContext::new();
 
@@ -389,23 +357,29 @@ where
             modify(&mut ctx);
         }
 
-        let row = database::query::<_, FetchOptional>(
-            self.executor,
-            S::Model::TABLE,
-            ctx.get_selects(),
-            ctx.get_joins(),
-            self.condition.into_opt().map(|x| x.sql),
-            ctx.get_order_bys(),
-            self.lim_off.into_option(),
-            self.distinct,
+        let [limit, offset] = lim_off_fn(self.lim_off);
+
+        let condition = self.condition.into_opt().map(|x| x.prepare(&mut ctx));
+        let joins = ctx.take_joins();
+
+        let ast = Select {
+            distinct: self.distinct,
+            exprs: ctx.get_selects(),
+            from: S::Model::TABLE.to_string(),
+            joins,
+            condition,
+            order_by: ctx.get_order_bys(),
+            limit,
+            offset,
             #[cfg(feature = "postgres-only")]
-            self.locking_clause,
-        )
-        .await?;
-        match row {
-            None => Ok(None),
-            Some(row) => Ok(Some(decoder.decode(&row)?)),
-        }
+            locking_clause,
+        };
+
+        let mut builder = SqlBuilder::new(self.executor.dialect());
+        ast.push_to(&mut builder);
+        let (string, params) = builder.finish();
+
+        (self.executor.fetch_generic(string, params), decoder)
     }
 }
 

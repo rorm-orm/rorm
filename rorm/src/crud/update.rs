@@ -2,15 +2,17 @@
 
 use std::marker::PhantomData;
 
-use rorm_db::database;
 use rorm_db::error::Error;
 use rorm_db::executor::Executor;
-use rorm_db::sql::join_table::Joins;
+use rorm_db::sql::builder::BuildSql;
+use rorm_db::sql::builder::SqlBuilder;
+use rorm_db::sql::on_conflict::OnConflict;
+use rorm_db::sql::update::Update;
 
 use crate::conditions::Value;
 use crate::crud::selector::Selector;
-use crate::expr::ColumnOrValue;
 use crate::expr::Expr;
+use crate::expr::Joins;
 use crate::fields::proxy::FieldProxy;
 use crate::fields::proxy::FieldProxyImpl;
 use crate::fields::traits::FieldType;
@@ -328,22 +330,17 @@ where
     /// }
     /// ```
     pub async fn condition(self, condition: Expr<'_>) -> Result<u64, Error> {
-        let context = QueryContext::new();
         let columns: Vec<_> = self
             .columns
             .iter()
             .map(|(name, value)| (name.to_string(), value.as_sql()))
             .collect();
-        let tables = context.get_joins();
-        database::update(
+        update_impl(
             self.executor,
             M::TABLE,
+            M::Primary::EFFECTIVE_NAME,
             columns,
-            (!tables.is_empty()).then(|| Joins {
-                primary_key: M::Primary::EFFECTIVE_NAME.to_string(),
-                tables,
-            }),
-            Some(condition.sql),
+            Some(condition),
         )
         .await
     }
@@ -355,6 +352,42 @@ where
             .iter()
             .map(|(name, value)| (name.to_string(), value.as_sql()))
             .collect();
-        database::update::<ColumnOrValue>(self.executor, M::TABLE, columns, None, None).await
+        update_impl(
+            self.executor,
+            M::TABLE,
+            M::Primary::EFFECTIVE_NAME,
+            columns,
+            None,
+        )
+        .await
     }
+}
+
+async fn update_impl<'a>(
+    db: impl Executor<'_>,
+    model: &str,
+    primary_key: ColumnName,
+    updates: Vec<(String, rorm_db::sql::value::Value<'_>)>,
+    condition: Option<Expr<'a>>,
+) -> Result<u64, Error> {
+    let mut ctx = QueryContext::new();
+    let condition = condition.map(|x| x.prepare(&mut ctx));
+    let joins = ctx.take_joins();
+
+    let ast = Update {
+        table: model.to_string(),
+        on_conflict: OnConflict::ABORT,
+        updates,
+        joins: (!joins.is_empty()).then(|| Joins {
+            primary_key: primary_key.to_string(),
+            tables: joins,
+        }),
+        condition,
+    };
+
+    let mut builder = SqlBuilder::new(db.dialect());
+    ast.push_to(&mut builder);
+    let (string, params) = builder.finish();
+
+    db.fetch_affected_rows(string, params).await
 }

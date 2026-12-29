@@ -15,10 +15,10 @@ use tracing::trace;
 use tracing::trace_span;
 use tracing::Span;
 
-use crate::conditions::BinaryOperator;
 use crate::conditions::Value;
 use crate::crud::selector::AggregatedColumn;
-use crate::expr::ColumnOrValue;
+use crate::expr::Expr;
+use crate::expr::Join;
 use crate::fields::proxy::FieldProxyImpl;
 use crate::fields::traits::Array;
 use crate::fields::traits::FieldType;
@@ -36,13 +36,12 @@ pub mod flat_conditions;
 ///
 /// Since rorm-db borrows all of its parameters, there has to be someone who own it.
 /// This struct owns all the implicit data required to query something i.e. join and alias information.
-#[derive(Debug)]
 pub struct QueryContext<'v> {
     span: Span,
     base_path: Option<PathId>,
     join_aliases: HashMap<PathId, String>,
     selects: Vec<Select>,
-    joins: Vec<Join>,
+    joins: Vec<QueryContextJoin>,
     order_bys: Vec<OrderBy>,
     conditions: Vec<FlatCondition>,
     values: Vec<Value<'v>>,
@@ -162,19 +161,19 @@ impl<'v> QueryContext<'v> {
     }
 
     /// Create a vector borrowing the joins in rorm_db's format which can be passed to it as slice.
-    pub fn get_joins(&self) -> Vec<rorm_db::sql::join_table::Join<ColumnOrValue<'_>>> {
+    pub fn take_joins(&mut self) -> Vec<Join<'static>> {
         self.joins
-            .iter()
+            .drain(..)
             .map(
-                |Join {
+                |QueryContextJoin {
                      table_name,
                      join_alias,
                      join_condition,
-                 }| rorm_db::sql::join_table::Join {
+                 }| Join {
                     join_type: JoinType::Join,
                     table: table_name.to_string(),
-                    alias: self.join_aliases.get(join_alias).unwrap().clone(),
-                    condition: todo!(),
+                    alias: self.join_aliases.get(&join_alias).unwrap().clone(),
+                    condition: join_condition.assume_prepared(),
                 },
             )
             .collect()
@@ -366,19 +365,20 @@ impl QueryContext<'_> {
         if !self.join_aliases.contains_key(&path_id) {
             let parent_id = P::add_to_context(self);
             let alias = format!("{}", NumberAsAZ(self.join_aliases.len()));
-            self.join_aliases.insert(path_id, alias);
+            self.join_aliases.insert(path_id, alias.clone());
             self.joins.push({
-                Join {
+                QueryContextJoin {
                     table_name: <<F as PathField>::ChildField as Field>::Model::TABLE,
-                    join_alias: path_id,
-                    join_condition: self.conditions.len(),
+                    join_alias: path_id.clone(),
+                    join_condition: Expr::equals(
+                        Expr::prepared_column(&<F as PathField>::ChildField::NAME, alias),
+                        Expr::prepared_column(
+                            &<F as PathField>::ParentField::NAME,
+                            self.join_aliases.get(&parent_id).unwrap().clone(),
+                        ),
+                    ),
                 }
             });
-            self.conditions.extend([
-                FlatCondition::BinaryCondition(BinaryOperator::Equals),
-                FlatCondition::Column(path_id, &<F as PathField>::ChildField::NAME),
-                FlatCondition::Column(parent_id, &<F as PathField>::ParentField::NAME),
-            ]);
         }
         path_id
     }
@@ -398,11 +398,10 @@ enum Select {
     CountAll,
 }
 
-#[derive(Debug, Clone)]
-struct Join {
+struct QueryContextJoin {
     table_name: &'static str,
     join_alias: PathId,
-    join_condition: usize,
+    join_condition: Expr<'static>,
 }
 
 #[derive(Debug, Clone)]

@@ -24,10 +24,10 @@ mod sql {
 }
 
 pub struct Expr<'a> {
-    pub sql: sql::Expr<'a>,
+    sql: sql::Expr<'a>,
 }
 
-impl Expr<'_> {
+impl<'a> Expr<'a> {
     pub const TRUE: Self = Self {
         sql: sql::Expr::Leaf(ColumnOrValue::Value(Value::Bool(true))),
     };
@@ -130,6 +130,62 @@ impl Expr<'_> {
             })
         }
     }
+
+    pub(crate) fn assume_prepared(mut self) -> sql::Expr<'a> {
+        debug_assert!({
+            let mut any_unprepared = false;
+            self.visit_leaves(|column_or_value| {
+                if let ColumnOrValue::Column(ExprColumn {
+                    alias: ExprColumnTable::Unprepared(_),
+                    ..
+                }) = column_or_value
+                {
+                    any_unprepared = true;
+                }
+            });
+            any_unprepared
+        });
+
+        self.sql
+    }
+
+    pub(crate) fn prepare(mut self, ctx: &mut QueryContext) -> sql::Expr<'a> {
+        self.visit_leaves(|column_or_value| {
+            let ColumnOrValue::Column(column) = column_or_value else {
+                return;
+            };
+
+            let ExprColumnTable::Unprepared(f) = column.alias else {
+                return;
+            };
+
+            let path_id = f(ctx);
+            column.alias = ExprColumnTable::Prepared(ctx.get_join_alias(&path_id));
+        });
+        self.sql
+    }
+
+    pub(crate) fn visit_leaves(&mut self, mut visitor: impl FnMut(&mut ColumnOrValue)) {
+        let mut stack = vec![&mut self.sql];
+        while let Some(expr) = stack.pop() {
+            match expr {
+                sql::Expr::Unary(x) => stack.push(&mut x.arg),
+                sql::Expr::Binary(x) => stack.extend(x.args.as_mut()),
+                sql::Expr::Ternary(x) => stack.extend(x.args.as_mut()),
+                sql::Expr::Nary(x) => stack.extend(x.args.as_mut_slice()),
+                sql::Expr::Leaf(x) => visitor(x),
+            }
+        }
+    }
+
+    pub(crate) fn prepared_column(column: &'static ColumnName, table_alias: String) -> Self {
+        Self {
+            sql: sql::Expr::Leaf(ColumnOrValue::Column(ExprColumn {
+                name: column,
+                alias: ExprColumnTable::Prepared(table_alias),
+            })),
+        }
+    }
 }
 
 impl<'a, I: FieldProxyImpl> From<FieldProxy<I>> for Expr<'a> {
@@ -148,13 +204,21 @@ impl<'a> From<Value<'a>> for Expr<'a> {
     }
 }
 
+pub type Joins<'a> = rorm_db::sql::join_table::Joins<ColumnOrValue<'a>>;
+pub type Join<'a> = rorm_db::sql::join_table::Join<ColumnOrValue<'a>>;
+
 pub enum ColumnOrValue<'a> {
     Column(ExprColumn),
     Value(Value<'a>),
 }
 pub struct ExprColumn {
     name: &'static ColumnName,
-    path_id: fn(&mut QueryContext) -> PathId,
+    alias: ExprColumnTable,
+}
+
+enum ExprColumnTable {
+    Unprepared(fn(&mut QueryContext) -> PathId),
+    Prepared(String),
 }
 
 impl<'a> From<Value<'a>> for ColumnOrValue<'a> {
@@ -167,7 +231,7 @@ impl<'a, I: FieldProxyImpl> From<FieldProxy<I>> for ColumnOrValue<'a> {
     fn from(_value: FieldProxy<I>) -> Self {
         Self::Column(ExprColumn {
             name: &<I::Field as Field>::NAME,
-            path_id: |ctx| <I::Path as Path>::add_to_context(ctx),
+            alias: ExprColumnTable::Unprepared(|ctx| <I::Path as Path>::add_to_context(ctx)),
         })
     }
 }
@@ -177,11 +241,12 @@ impl ExprLeaf for ColumnOrValue<'_> {
         match self {
             ColumnOrValue::Value(x) => sql::ColumnOrValue::Value(x.as_sql()),
             ColumnOrValue::Column(x) => {
-                let ctx: &'static mut QueryContext<'static> = todo!();
-                let path_id = (x.path_id)(ctx);
+                let ExprColumnTable::Prepared(table_name) = &x.alias else {
+                    panic!();
+                };
                 sql::ColumnOrValue::Column {
-                    column_name: &x.name,
-                    table_name: Some(ctx.get_join_alias(&path_id).leak()), // TODO !!!
+                    column_name: x.name,
+                    table_name: Some(table_name),
                 }
             }
         }
