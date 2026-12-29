@@ -20,6 +20,7 @@ use rorm_db::sql::select::LockAcquire;
 use rorm_db::sql::select::LockStrength;
 #[cfg(feature = "postgres-only")]
 use rorm_db::sql::select::LockingClause;
+use rorm_db::sql::select::OrderBy;
 use rorm_db::sql::select::Ordering;
 use rorm_db::sql::select::Select;
 
@@ -116,7 +117,7 @@ where
         selector,
         condition: (),
         lim_off: (),
-        modify_ctx: Vec::new(),
+        order_by: Vec::new(),
 
         distinct: false,
         #[cfg(feature = "postgres-only")]
@@ -151,7 +152,7 @@ pub struct QueryBuilder<E, S, C, LO> {
     selector: S,
     condition: C,
     lim_off: LO,
-    modify_ctx: Vec<fn(&mut QueryContext)>,
+    order_by: Vec<(Expr<'static>, Ordering)>,
 
     distinct: bool,
     #[cfg(feature = "postgres-only")]
@@ -164,9 +165,9 @@ impl<E, S, LO> QueryBuilder<E, S, (), LO> {
     /// Add a condition to the query
     pub fn condition<'a>(self, condition: Expr<'a>) -> QueryBuilder<E, S, Expr<'a>, LO> {
         #[rustfmt::skip]
-        let QueryBuilder { executor, selector, lim_off, modify_ctx, distinct, locking_clause, .. } = self;
+        let QueryBuilder { executor, selector, lim_off, order_by, distinct, locking_clause, .. } = self;
         #[rustfmt::skip]
-        return QueryBuilder { executor, selector, condition, lim_off, modify_ctx, distinct, locking_clause };
+        return QueryBuilder { executor, selector, condition, lim_off, order_by, distinct, locking_clause };
     }
 }
 
@@ -177,9 +178,9 @@ where
     /// Add a limit to the query
     pub fn limit(self, limit: u64) -> QueryBuilder<E, S, C, Limit<O>> {
         #[rustfmt::skip]
-        let QueryBuilder { executor, selector, condition,  lim_off, modify_ctx, distinct, locking_clause } = self;
+        let QueryBuilder { executor, selector, condition,  lim_off, order_by, distinct, locking_clause } = self;
         #[rustfmt::skip]
-        return QueryBuilder { executor, selector, condition, lim_off: Limit { limit, offset: lim_off }, modify_ctx, distinct, locking_clause };
+        return QueryBuilder { executor, selector, condition, lim_off: Limit { limit, offset: lim_off }, order_by, distinct, locking_clause };
     }
 }
 
@@ -190,10 +191,10 @@ where
     /// Add a offset to the query
     pub fn offset(self, offset: u64) -> QueryBuilder<E, S, C, LO::Result> {
         #[rustfmt::skip]
-        let QueryBuilder { executor, selector, condition, lim_off, modify_ctx, distinct, locking_clause, .. } = self;
+        let QueryBuilder { executor, selector, condition, lim_off, order_by, distinct, locking_clause, .. } = self;
         let lim_off = lim_off.add_offset(offset);
         #[rustfmt::skip]
-        return QueryBuilder { executor, selector, condition, lim_off, modify_ctx, distinct, locking_clause, };
+        return QueryBuilder { executor, selector, condition, lim_off, order_by, distinct, locking_clause, };
     }
 }
 
@@ -201,13 +202,13 @@ impl<E, S, C> QueryBuilder<E, S, C, ()> {
     /// Add a offset to the query
     pub fn range(self, range: impl FiniteRange<u64>) -> QueryBuilder<E, S, C, Limit<u64>> {
         #[rustfmt::skip]
-        let QueryBuilder { executor, selector, condition, modify_ctx, distinct, locking_clause,  .. } = self;
+        let QueryBuilder { executor, selector, condition, order_by, distinct, locking_clause,  .. } = self;
         let limit = Limit {
             limit: range.len(),
             offset: range.start(),
         };
         #[rustfmt::skip]
-        return QueryBuilder { executor, selector, condition, lim_off: limit, distinct, locking_clause, modify_ctx, };
+        return QueryBuilder { executor, selector, condition, lim_off: limit, distinct, locking_clause, order_by, };
     }
 }
 
@@ -221,18 +222,11 @@ where
     ///
     /// # Multi-Column Fields
     /// This will order by all columns in the order of their declaration.
-    pub fn order_by<I>(mut self, _field: FieldProxy<I>, order: Ordering) -> Self
+    pub fn order_by<I>(mut self, field: FieldProxy<I>, order: Ordering) -> Self
     where
         I: FieldProxyImpl<Path: Path<Origin = S::Model>>,
     {
-        self.modify_ctx.push(match order {
-            Ordering::Asc => {
-                |ctx: &mut QueryContext| ctx.order_by_field::<I::Field, I::Path>(Ordering::Asc)
-            }
-            Ordering::Desc => {
-                |ctx: &mut QueryContext| ctx.order_by_field::<I::Field, I::Path>(Ordering::Desc)
-            }
-        });
+        self.order_by.push((field.into(), order));
         self
     }
 
@@ -350,16 +344,19 @@ where
     where
         LO: LimOffMarker,
     {
-        let mut ctx = QueryContext::new();
-
-        let decoder = self.selector.select(&mut ctx);
-        for modify in self.modify_ctx {
-            modify(&mut ctx);
-        }
-
         let [limit, offset] = lim_off_fn(self.lim_off);
 
+        let mut ctx = QueryContext::new();
+        let decoder = self.selector.select(&mut ctx);
         let condition = self.condition.into_opt().map(|x| x.prepare(&mut ctx));
+        let order_by = self
+            .order_by
+            .into_iter()
+            .map(|(expr, ordering)| OrderBy {
+                ordering,
+                expr: expr.prepare(&mut ctx),
+            })
+            .collect();
         let joins = ctx.take_joins();
 
         let ast = Select {
@@ -368,7 +365,7 @@ where
             from: S::Model::TABLE.to_string(),
             joins,
             condition,
-            order_by: ctx.get_order_bys(),
+            order_by,
             limit,
             offset,
             #[cfg(feature = "postgres-only")]

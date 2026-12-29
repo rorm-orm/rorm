@@ -8,7 +8,6 @@ use std::ops::Deref;
 use std::ops::DerefMut;
 
 use rorm_db::sql::join_table::JoinType;
-use rorm_db::sql::select::Ordering;
 use rorm_db::sql::select_column::SelectColumn;
 use rorm_db::sql::select_column::SelectExpr;
 use tracing::trace;
@@ -42,7 +41,6 @@ pub struct QueryContext<'v> {
     join_aliases: HashMap<PathId, String>,
     selects: Vec<Select>,
     joins: Vec<QueryContextJoin>,
-    order_bys: Vec<OrderBy>,
     conditions: Vec<FlatCondition>,
     values: Vec<Value<'v>>,
 }
@@ -54,7 +52,6 @@ impl Default for QueryContext<'_> {
             join_aliases: Default::default(),
             selects: Default::default(),
             joins: Default::default(),
-            order_bys: Default::default(),
             conditions: Default::default(),
             values: Default::default(),
         }
@@ -136,30 +133,6 @@ impl<'v> QueryContext<'v> {
         index
     }
 
-    /// Add a field to order by
-    ///
-    /// # Multi-Column Fields
-    /// This will order by all columns in the order of their declaration.
-    pub fn order_by_field<F: Field, P: Path>(&mut self, ordering: Ordering) {
-        let path_id = P::add_to_context(self);
-
-        self.span.in_scope(|| {
-            for column_name in F::EFFECTIVE_NAMES {
-                self.order_bys.push(OrderBy {
-                    column_name,
-                    table_name: path_id,
-                    ordering,
-                });
-
-                trace!(
-                    table_name = self.join_aliases.get(&path_id),
-                    column_name = &*column_name,
-                    "QueryContext::select_field"
-                )
-            }
-        });
-    }
-
     /// Create a vector borrowing the joins in rorm_db's format which can be passed to it as slice.
     pub fn take_joins(&mut self) -> Vec<Join<'static>> {
         self.joins
@@ -195,18 +168,6 @@ impl<'v> QueryContext<'v> {
                     aggregation: *aggregation,
                 }),
                 Select::CountAll => SelectExpr::CountAll { select_alias: None },
-            })
-            .collect()
-    }
-
-    /// Create a vector borrowing the order bys in rorm_db's format which can be passed to it as slice.
-    pub fn get_order_bys(&self) -> Vec<rorm_db::sql::select::OrderBy> {
-        self.order_bys
-            .iter()
-            .map(|order_by| rorm_db::sql::select::OrderBy {
-                ordering: order_by.ordering,
-                table: Some(self.join_aliases.get(&order_by.table_name).unwrap().clone()),
-                column: order_by.column_name.to_string(),
             })
             .collect()
     }
@@ -402,13 +363,6 @@ struct QueryContextJoin {
     table_name: &'static str,
     join_alias: PathId,
     join_condition: Expr<'static>,
-}
-
-#[derive(Debug, Clone)]
-struct OrderBy {
-    column_name: ColumnName,
-    table_name: PathId,
-    ordering: Ordering,
 }
 
 /// Adapter to display a number using the alphabet as digits

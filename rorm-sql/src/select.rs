@@ -26,7 +26,7 @@ pub struct Select<ExprLeaf> {
     pub condition: Option<Expr<ExprLeaf>>,
 
     /// Columns by which to order the select rows
-    pub order_by: Vec<OrderBy>,
+    pub order_by: Vec<OrderBy<ExprLeaf>>,
 
     /// Limits the number of to select
     pub limit: Option<u64>,
@@ -42,15 +42,14 @@ pub struct Select<ExprLeaf> {
 Representation of an entry in a ORDER BY expression
 */
 #[derive(Debug, Clone)]
-pub struct OrderBy {
+pub struct OrderBy<Leaf> {
     /// Ordering to apply
     pub ordering: Ordering,
 
-    /// Optional table name
-    pub table: Option<String>,
-
-    /// Column to apply the ordering to
-    pub column: String,
+    /// Expression to order by
+    ///
+    /// This should usually just be a column.
+    pub expr: Expr<Leaf>,
 }
 
 /**
@@ -139,15 +138,7 @@ impl<Leaf: ExprLeaf> BuildSql for Select<Leaf> {
         if !self.order_by.is_empty() {
             builder.push_str(" ORDER BY ");
             for (idx, entry) in self.order_by.iter().enumerate() {
-                if let Some(table_name) = &entry.table {
-                    builder.push_fmt(format_args!("\"{table_name}\"."));
-                };
-                match builder.dialect() {
-                    #[cfg(feature = "sqlite")]
-                    DBImpl::SQLite => builder.push_str(&entry.column),
-                    #[cfg(feature = "postgres")]
-                    DBImpl::Postgres => builder.push_fmt(format_args!("\"{}\"", entry.column)),
-                }
+                entry.expr.push_to(builder);
                 builder.push_str(match entry.ordering {
                     Ordering::Asc => "",
                     Ordering::Desc => " DESC",

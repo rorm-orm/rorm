@@ -154,7 +154,7 @@ pub fn query<'exe, Leaf: ExprLeaf, Q: QueryType<'exe>>(
     exprs: Vec<SelectExpr>,
     joins: Vec<Join<Leaf>>,
     condition: Option<Expr<Leaf>>,
-    order_by: Vec<OrderBy>,
+    order_by: Vec<OrderBy<Leaf>>,
     limit_of_offset: Option<Q::LimitOrOffset>,
     distinct: bool,
     #[cfg(feature = "postgres-only")] locking_clause: Option<LockingClause>,
