@@ -1,7 +1,6 @@
-use std::fmt::Write;
-
 use crate::aggregation::SelectAggregator;
-use crate::DBImpl;
+use crate::builder::BuildSql;
+use crate::builder::SqlBuilder;
 
 /**
 Representation of a single expression to select.
@@ -40,76 +39,37 @@ impl From<SelectColumn> for SelectExpr {
     }
 }
 
-impl SelectExpr {
-    pub(crate) fn build(&self, db_impl: DBImpl, s: &mut String) {
-        match (db_impl, self) {
-            #[cfg(feature = "sqlite")]
-            (DBImpl::SQLite, SelectExpr::Column(d)) => {
+impl BuildSql for SelectExpr {
+    fn push_to<'a>(&'a self, builder: &mut SqlBuilder<'a>) {
+        match self {
+            SelectExpr::Column(d) => {
                 if let Some(aggregation) = d.aggregation {
-                    match aggregation {
-                        SelectAggregator::Avg => write!(s, "AVG("),
-                        SelectAggregator::Count => write!(s, "COUNT("),
-                        SelectAggregator::Sum => write!(s, "SUM("),
-                        SelectAggregator::Max => write!(s, "MAX("),
-                        SelectAggregator::Min => write!(s, "MIN("),
-                    }
-                    .unwrap();
+                    builder.push_str(match aggregation {
+                        SelectAggregator::Avg => "AVG(",
+                        SelectAggregator::Count => "COUNT(",
+                        SelectAggregator::Sum => "SUM(",
+                        SelectAggregator::Max => "MAX(",
+                        SelectAggregator::Min => "MIN(",
+                    });
                 }
 
                 if let Some(table_name) = &d.table_name {
-                    write!(s, "\"{table_name}\".").unwrap();
+                    builder.push_fmt(format_args!("\"{table_name}\"."));
                 }
-
-                write!(s, "\"{}\"", d.column_name).unwrap();
+                builder.push_fmt(format_args!("\"{}\"", d.column_name));
 
                 if d.aggregation.is_some() {
-                    write!(s, ")").unwrap();
+                    builder.push_str(")");
                 }
 
                 if let Some(alias) = &d.select_alias {
-                    write!(s, " AS {alias}").unwrap();
+                    builder.push_fmt(format_args!(" AS {alias}"));
                 }
             }
-            #[cfg(feature = "sqlite")]
-            (DBImpl::SQLite, SelectExpr::CountAll { select_alias }) => {
-                write!(s, "COUNT(*)").unwrap();
-
+            SelectExpr::CountAll { select_alias } => {
+                builder.push_str("COUNT(*)");
                 if let Some(alias) = select_alias {
-                    write!(s, " AS {alias}").unwrap();
-                }
-            }
-            #[cfg(feature = "postgres")]
-            (DBImpl::Postgres, SelectExpr::Column(d)) => {
-                if let Some(aggregation) = d.aggregation {
-                    match aggregation {
-                        SelectAggregator::Avg => write!(s, "AVG("),
-                        SelectAggregator::Count => write!(s, "COUNT("),
-                        SelectAggregator::Sum => write!(s, "SUM("),
-                        SelectAggregator::Max => write!(s, "MAX("),
-                        SelectAggregator::Min => write!(s, "MIN("),
-                    }
-                    .unwrap();
-                }
-                if let Some(table_name) = &d.table_name {
-                    write!(s, "\"{table_name}\".").unwrap();
-                }
-
-                write!(s, "\"{}\"", d.column_name).unwrap();
-
-                if d.aggregation.is_some() {
-                    write!(s, ")").unwrap();
-                }
-
-                if let Some(alias) = &d.select_alias {
-                    write!(s, " AS {alias}").unwrap();
-                }
-            }
-            #[cfg(feature = "postgres")]
-            (DBImpl::Postgres, SelectExpr::CountAll { select_alias }) => {
-                write!(s, "COUNT(*)").unwrap();
-
-                if let Some(alias) = select_alias {
-                    write!(s, " AS {alias}").unwrap();
+                    builder.push_fmt(format_args!(" AS {alias}"));
                 }
             }
         }

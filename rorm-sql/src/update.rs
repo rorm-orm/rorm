@@ -1,16 +1,9 @@
-use std::fmt::Write;
-
-#[cfg(feature = "postgres")]
-use crate::db_specific::postgres;
-#[cfg(feature = "sqlite")]
-use crate::db_specific::sqlite;
-use crate::error::Error;
-use crate::expr::BuildCondition;
+use crate::builder::BuildSql;
+use crate::builder::SqlBuilder;
 use crate::expr::Expr;
 use crate::expr::ExprLeaf;
 use crate::join_table::JoinedTarget;
 use crate::join_table::Joins;
-use crate::value::NullType;
 use crate::DBImpl;
 use crate::OnConflict;
 use crate::Value;
@@ -38,115 +31,52 @@ pub struct Update<'a, ExprLeaf> {
 
 impl<Leaf: ExprLeaf> Update<'_, Leaf> {
     /// Constructs the sql string for `dialect`
-    pub fn build(&self, dialect: DBImpl) -> Result<(String, Vec<Value<'_>>), Error> {
-        let mut lookup = Vec::new();
-        match dialect {
-            #[cfg(feature = "sqlite")]
-            DBImpl::SQLite => {
-                if self.updates.is_empty() {
-                    return Err(Error::SQLBuildError(String::from(
-                        "There must be at least one update in an UPDATE statement",
-                    )));
-                }
-                let target = JoinedTarget::new(&self.table, self.joins.as_ref());
-                let mut s = format!(
-                    "UPDATE {}",
-                    match self.on_conflict {
-                        OnConflict::ABORT => "OR ABORT ",
-                        OnConflict::ROLLBACK => "OR ROLLBACK ",
-                    },
-                );
-                target.write_target(&mut s);
-                write!(s, " SET ").unwrap();
+    pub fn build(&self, dialect: DBImpl) -> (String, Vec<Value<'_>>) {
+        let mut builder = SqlBuilder::new(dialect);
+        self.push_to(&mut builder);
+        builder.finish()
+    }
+}
 
-                let update_index = self.updates.len() - 1;
-                for (idx, (name, value)) in self.updates.iter().enumerate() {
-                    if let Value::Choice(c) = value {
-                        write!(s, "\"{name}\" = {}", sqlite::fmt(c)).unwrap();
-                    } else if let Value::Null(NullType::Choice) = value {
-                        write!(s, "\"{name}\" = NULL").unwrap();
-                    } else {
-                        write!(s, "\"{name}\" = ?").unwrap();
-                        lookup.push(*value);
-                    }
-                    if idx != update_index {
-                        write!(s, ", ").unwrap();
-                    }
-                }
+impl<Leaf: ExprLeaf> BuildSql for Update<'_, Leaf> {
+    fn push_to<'a>(&'a self, builder: &mut SqlBuilder<'a>) {
+        assert!(
+            !self.updates.is_empty(),
+            "There must be at least one update in an UPDATE statement"
+        );
 
-                if target.has_joins() {
-                    write!(s, " FROM ").unwrap();
-                    target.write_tables_and_where(
-                        &mut s,
-                        DBImpl::SQLite,
-                        self.condition.as_ref(),
-                        &mut lookup,
-                    );
-                    write!(s, ";").unwrap();
-                    return Ok((s, lookup));
-                }
+        let target = JoinedTarget::new(&self.table, self.joins.as_ref());
 
-                if let Some(condition) = &self.condition {
-                    write!(s, " WHERE {}", condition.build(DBImpl::SQLite, &mut lookup)).unwrap();
-                }
+        builder.push_str("UPDATE ");
+        if builder.is_sqlite() {
+            builder.push_str(match self.on_conflict {
+                OnConflict::ABORT => "OR ABORT ",
+                OnConflict::ROLLBACK => "OR ROLLBACK ",
+            })
+        }
+        target.push_target_to(builder);
 
-                write!(s, ";").unwrap();
-
-                Ok((s, lookup))
-            }
-            #[cfg(feature = "postgres")]
-            DBImpl::Postgres => {
-                if self.updates.is_empty() {
-                    return Err(Error::SQLBuildError(String::from(
-                        "There must be at least one update in an UPDATE statement",
-                    )));
-                }
-                let target = JoinedTarget::new(&self.table, self.joins.as_ref());
-                let mut s = String::from("UPDATE ");
-                target.write_target(&mut s);
-                write!(s, " SET ").unwrap();
-
-                let update_index = self.updates.len() - 1;
-                for (idx, (name, value)) in self.updates.iter().enumerate() {
-                    if let Value::Choice(c) = value {
-                        write!(s, "\"{name}\" = {}", postgres::fmt(c)).unwrap();
-                    } else if let Value::Null(NullType::Choice) = value {
-                        write!(s, "\"{name}\" = NULL").unwrap();
-                    } else {
-                        lookup.push(*value);
-                        write!(s, "\"{name}\" = ${}", lookup.len()).unwrap();
-                    }
-                    if idx != update_index {
-                        write!(s, ", ").unwrap();
-                    }
-                }
-
-                if target.has_joins() {
-                    write!(s, " FROM ").unwrap();
-                    target.write_tables_and_where(
-                        &mut s,
-                        DBImpl::Postgres,
-                        self.condition.as_ref(),
-                        &mut lookup,
-                    );
-                    write!(s, ";").unwrap();
-                    return Ok((s, lookup));
-                }
-
-                if let Some(condition) = &self.condition {
-                    write!(
-                        s,
-                        " WHERE {}",
-                        condition.build(DBImpl::Postgres, &mut lookup)
-                    )
-                    .unwrap();
-                }
-
-                write!(s, ";").unwrap();
-
-                Ok((s, lookup))
+        builder.push_str(" SET ");
+        let update_index = self.updates.len() - 1;
+        for (idx, (name, value)) in self.updates.iter().enumerate() {
+            builder.push_fmt(format_args!("\"{name}\" = "));
+            builder.push_value(*value);
+            if idx != update_index {
+                builder.push_str(", ");
             }
         }
+
+        if target.has_joins() {
+            builder.push_str(" FROM ");
+            target.push_tables_and_where_to(self.condition.as_ref(), builder);
+        } else {
+            if let Some(condition) = &self.condition {
+                builder.push_str(" WHERE ");
+                condition.push_to(builder);
+            }
+        }
+
+        builder.push_str(";");
     }
 }
 
@@ -177,13 +107,13 @@ mod test {
         (update=$update:expr, sqlite=$sqlite:literal, postgres=$postgres:literal, values=$values:expr $(, $($rest:tt)*)?) => {
             #[cfg(feature = "sqlite")]
             assert_eq!(
-                Update::<ColumnOrValue<'static>>::build(&$update, DBImpl::SQLite).unwrap(),
+                Update::<ColumnOrValue<'static>>::build(&$update, DBImpl::SQLite),
                 ($sqlite.to_string(), $values)
                 $(, $($rest)*)?
             );
             #[cfg(feature = "postgres")]
             assert_eq!(
-                Update::<ColumnOrValue<'static>>::build(&$update, DBImpl::Postgres).unwrap(),
+                Update::<ColumnOrValue<'static>>::build(&$update, DBImpl::Postgres),
                 ($postgres.to_string(), $values)
                 $(, $($rest)*)?
             );
@@ -191,13 +121,13 @@ mod test {
         (update=$update:expr, sqlite=$sqlite:literal, postgres=$postgres:literal $(, $($rest:tt)*)?) => {
             #[cfg(feature = "sqlite")]
             assert_eq!(
-                Update::<ColumnOrValue<'static>>::build(&$update, DBImpl::SQLite).unwrap().0,
+                Update::<ColumnOrValue<'static>>::build(&$update, DBImpl::SQLite).0,
                 $sqlite
                 $(, $($rest)*)?
             );
             #[cfg(feature = "postgres")]
             assert_eq!(
-                Update::<ColumnOrValue<'static>>::build(&$update, DBImpl::Postgres).unwrap().0,
+                Update::<ColumnOrValue<'static>>::build(&$update, DBImpl::Postgres).0,
                 $postgres
                 $(, $($rest)*)?
             );
@@ -205,14 +135,14 @@ mod test {
         (update=$update:expr, update=$other:expr $(, $($rest:tt)*)?) => {
             #[cfg(feature = "sqlite")]
             assert_eq!(
-                Update::<ColumnOrValue<'static>>::build(&$update, DBImpl::SQLite).unwrap(),
-                Update::<ColumnOrValue<'static>>::build(&$other, DBImpl::SQLite).unwrap()
+                Update::<ColumnOrValue<'static>>::build(&$update, DBImpl::SQLite),
+                Update::<ColumnOrValue<'static>>::build(&$other, DBImpl::SQLite)
                 $(, $($rest)*)?
             );
             #[cfg(feature = "postgres")]
             assert_eq!(
-                Update::<ColumnOrValue<'static>>::build(&$update, DBImpl::Postgres).unwrap(),
-                Update::<ColumnOrValue<'static>>::build(&$other, DBImpl::Postgres).unwrap()
+                Update::<ColumnOrValue<'static>>::build(&$update, DBImpl::Postgres),
+                Update::<ColumnOrValue<'static>>::build(&$other, DBImpl::Postgres)
                 $(, $($rest)*)?
             );
         };
@@ -433,7 +363,6 @@ mod test {
                 }),
             }
             .build(DBImpl::SQLite)
-            .unwrap()
             .0,
             r#"UPDATE OR ROLLBACK "post" SET "title" = ? FROM "thread" AS a WHERE (("a".id = "post".thread));"#,
         );
@@ -451,7 +380,6 @@ mod test {
                 }),
             }
             .build(DBImpl::SQLite)
-            .unwrap()
             .0,
             r#"UPDATE OR ROLLBACK "post" AS "__target" SET "title" = ? FROM "post" LEFT JOIN "user" AS a ON ("a".id = "post".editor) WHERE "__target"."id" = "post"."id";"#,
         );

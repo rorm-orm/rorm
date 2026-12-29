@@ -1,12 +1,10 @@
 use std::fmt::Display;
 use std::fmt::Formatter;
-use std::fmt::Write;
 
-use crate::expr::BuildCondition;
+use crate::builder::BuildSql;
+use crate::builder::SqlBuilder;
 use crate::expr::Expr;
 use crate::expr::ExprLeaf;
-use crate::value::Value;
-use crate::DBImpl;
 
 /**
 Data of a JOIN expression.
@@ -144,10 +142,10 @@ impl<'a, Leaf: ExprLeaf> JoinedTarget<'a, Leaf> {
 
     The output is `"<table>"` or, in the self-join form, `"<table>" AS "<alias>"`.
     */
-    pub(crate) fn write_target(&self, s: &mut String) {
-        write!(s, "\"{}\"", self.table_name).unwrap();
+    pub(crate) fn push_target_to(&self, builder: &mut SqlBuilder) {
+        builder.push_fmt(format_args!("\"{}\"", self.table_name));
         if let Some(alias) = &self.alias {
-            write!(s, " AS \"{alias}\"").unwrap();
+            builder.push_fmt(format_args!(" AS \"{alias}\""));
         }
     }
 
@@ -165,83 +163,66 @@ impl<'a, Leaf: ExprLeaf> JoinedTarget<'a, Leaf> {
     Bind parameters are pushed onto `lookup` in the order they appear in the text.
 
     Must only be called if there are [joins](Self::has_joins).
-
-    **Parameter**:
-    - `s`: String to write to
-    - `dialect`: Dialect to build the conditions for
-    - `where_clause`: The statement's condition, if any
-    - `lookup`: List of values for bind parameter
     */
-    pub(crate) fn write_tables_and_where(
+    pub(crate) fn push_tables_and_where_to(
         &self,
-        s: &mut String,
-        dialect: DBImpl,
-        where_clause: Option<&'a Expr<Leaf>>,
-        lookup: &mut Vec<Value<'a>>,
+        condition: Option<&'a Expr<Leaf>>,
+        builder: &mut SqlBuilder<'a>,
     ) {
         let Some(joins) = &self.joins else {
             unreachable!("Joined statement without any joins");
         };
 
         let Some(alias) = &self.alias else {
-            return write_comma_form(s, dialect, &joins.tables, where_clause, lookup);
+            return write_comma_form(&joins.tables, condition, builder);
         };
 
-        write!(s, "\"{}\"", self.table_name).unwrap();
+        builder.push_fmt(format_args!("\"{}\"", self.table_name));
         for join in &joins.tables {
-            write!(s, " ").unwrap();
-            join.build(dialect, s, lookup);
+            builder.push_str(" ");
+            join.push_to(builder);
         }
 
-        write!(
-            s,
+        builder.push_fmt(format_args!(
             " WHERE \"{alias}\".\"{pk}\" = \"{table}\".\"{pk}\"",
             pk = joins.primary_key,
-            table = self.table_name,
-        )
-        .unwrap();
-        write_and_where_clause(s, dialect, where_clause, lookup);
+            table = self.table_name
+        ));
+
+        if let Some(condition) = condition {
+            builder.push_str(" AND (");
+            condition.push_to(builder);
+            builder.push_str(")");
+        }
     }
 }
 
-/// [`JoinedTarget::write_tables_and_where`] in the comma form
+/// [`JoinedTarget::push_tables_and_where_to`] in the comma form
 fn write_comma_form<'a, Leaf: ExprLeaf>(
-    s: &mut String,
-    dialect: DBImpl,
     joins: &'a [Join<Leaf>],
-    where_clause: Option<&'a Expr<Leaf>>,
-    lookup: &mut Vec<Value<'a>>,
+    condition: Option<&'a Expr<Leaf>>,
+    builder: &mut SqlBuilder<'a>,
 ) {
     for (index, join) in joins.iter().enumerate() {
         if index > 0 {
-            write!(s, ", ").unwrap();
+            builder.push_str(", ");
         }
-        write!(s, "\"{}\" AS {}", join.table, join.alias).unwrap();
+        builder.push_fmt(format_args!("\"{}\" AS {}", join.table, join.alias));
     }
 
-    write!(s, " WHERE (").unwrap();
+    builder.push_str(" WHERE (");
     for (index, join) in joins.iter().enumerate() {
         if index > 0 {
-            write!(s, " AND ").unwrap();
+            builder.push_str(" AND ");
         }
-        join.condition.build_to_writer(s, dialect, lookup).unwrap();
+        join.condition.push_to(builder);
     }
-    write_and_where_clause(s, dialect, where_clause, lookup);
-    write!(s, ")").unwrap();
-}
-
-/// Writes ` AND (<where_clause>)`, if there is a `where_clause`
-fn write_and_where_clause<'a, Leaf: ExprLeaf>(
-    s: &mut String,
-    dialect: DBImpl,
-    where_clause: Option<&'a Expr<Leaf>>,
-    lookup: &mut Vec<Value<'a>>,
-) {
-    if let Some(where_clause) = where_clause {
-        write!(s, " AND (").unwrap();
-        where_clause.build_to_writer(s, dialect, lookup).unwrap();
-        write!(s, ")").unwrap();
+    if let Some(condition) = condition {
+        builder.push_str(" AND (");
+        condition.push_to(builder);
+        builder.push_str(")");
     }
+    builder.push_str(")");
 }
 
 /**
@@ -269,21 +250,12 @@ fn target_alias<Leaf>(table_name: &str, joins: &[Join<Leaf>]) -> String {
     alias
 }
 
-impl<Leaf: ExprLeaf> Join<Leaf> {
-    pub(crate) fn build<'a>(
-        &'a self,
-        db_impl: DBImpl,
-        s: &mut String,
-        lookup: &mut Vec<Value<'a>>,
-    ) {
-        write!(
-            s,
-            "{} \"{}\" AS {} ON {}",
-            self.join_type,
-            self.table,
-            self.alias,
-            self.condition.build(db_impl, lookup)
-        )
-        .unwrap()
+impl<Leaf: ExprLeaf> BuildSql for Join<Leaf> {
+    fn push_to<'a>(&'a self, builder: &mut SqlBuilder<'a>) {
+        builder.push_fmt(format_args!(
+            "{} \"{}\" AS {} ON ",
+            self.join_type, self.table, self.alias,
+        ));
+        self.condition.push_to(builder);
     }
 }

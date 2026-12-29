@@ -1,6 +1,5 @@
-use std::fmt::Write;
-
-use crate::expr::BuildCondition;
+use crate::builder::BuildSql;
+use crate::builder::SqlBuilder;
 use crate::expr::Expr;
 use crate::expr::ExprLeaf;
 use crate::join_table::Join;
@@ -106,144 +105,82 @@ pub enum LockAcquire {
 impl<Leaf: ExprLeaf> Select<Leaf> {
     /// Constructs the sql string for `dialect`
     pub fn build(&self, dialect: DBImpl) -> (String, Vec<Value<'_>>) {
-        let mut sql;
-        let mut values = Vec::new();
+        let mut builder = SqlBuilder::new(dialect);
+        self.push_to(&mut builder);
+        builder.finish()
+    }
+}
 
-        match dialect {
-            #[cfg(feature = "sqlite")]
-            DBImpl::SQLite => {
-                sql = format!("SELECT{} ", if self.distinct { " DISTINCT" } else { "" });
+impl<Leaf: ExprLeaf> BuildSql for Select<Leaf> {
+    fn push_to<'a>(&'a self, builder: &mut SqlBuilder<'a>) {
+        builder.push_str("SELECT");
+        if self.distinct {
+            builder.push_str(" DISTINCT");
+        }
 
-                for (idx, column) in self.exprs.iter().enumerate() {
-                    column.build(dialect, &mut sql);
-
-                    if idx != self.exprs.len() - 1 {
-                        write!(sql, ", ").unwrap();
-                    }
-                }
-
-                write!(sql, " FROM \"{}\"", self.from).unwrap();
-
-                for x in &self.joins {
-                    write!(sql, " ").unwrap();
-                    x.build(dialect, &mut sql, &mut values);
-                }
-
-                if let Some(c) = &self.condition {
-                    write!(sql, " WHERE {}", c.build(DBImpl::SQLite, &mut values)).unwrap()
-                };
-
-                if !self.order_by.is_empty() {
-                    write!(sql, " ORDER BY ").unwrap();
-
-                    for (idx, entry) in self.order_by.iter().enumerate() {
-                        if let Some(table_name) = &entry.table {
-                            write!(sql, "\"{table_name}\".").unwrap();
-                        };
-                        write!(
-                            sql,
-                            "{}{}",
-                            entry.column,
-                            match entry.ordering {
-                                Ordering::Asc => "",
-                                Ordering::Desc => " DESC",
-                            }
-                        )
-                        .unwrap();
-
-                        if idx != self.order_by.len() - 1 {
-                            write!(sql, ", ").unwrap();
-                        }
-                    }
-                };
-
-                if let Some(limit) = self.limit {
-                    write!(sql, " LIMIT {limit}").unwrap();
-                    if let Some(offset) = self.offset {
-                        write!(sql, " OFFSET {offset}").unwrap();
-                    }
-                };
-
-                write!(sql, ";").unwrap();
-            }
-            #[cfg(feature = "postgres")]
-            DBImpl::Postgres => {
-                sql = format!("SELECT{} ", if self.distinct { " DISTINCT" } else { "" });
-
-                for (idx, column) in self.exprs.iter().enumerate() {
-                    column.build(dialect, &mut sql);
-
-                    if idx != self.exprs.len() - 1 {
-                        write!(sql, ", ").unwrap();
-                    }
-                }
-
-                write!(sql, " FROM \"{}\"", self.from).unwrap();
-
-                for x in &self.joins {
-                    write!(sql, " ").unwrap();
-                    x.build(dialect, &mut sql, &mut values);
-                }
-
-                if let Some(c) = &self.condition {
-                    write!(sql, " WHERE {}", c.build(DBImpl::Postgres, &mut values)).unwrap()
-                };
-
-                if !self.order_by.is_empty() {
-                    write!(sql, " ORDER BY ").unwrap();
-
-                    for (idx, entry) in self.order_by.iter().enumerate() {
-                        if let Some(table_name) = &entry.table {
-                            write!(sql, "\"{table_name}\".").unwrap();
-                        };
-                        write!(
-                            sql,
-                            "\"{}\"{}",
-                            entry.column,
-                            match entry.ordering {
-                                Ordering::Asc => "",
-                                Ordering::Desc => " DESC",
-                            }
-                        )
-                        .unwrap();
-
-                        if idx != self.order_by.len() - 1 {
-                            write!(sql, ", ").unwrap();
-                        }
-                    }
-                };
-
-                if let Some(limit) = self.limit {
-                    write!(sql, " LIMIT {limit}").unwrap();
-                    if let Some(offset) = self.offset {
-                        write!(sql, " OFFSET {offset}").unwrap();
-                    }
-                };
-
-                #[cfg(feature = "postgres-only")]
-                if let Some(locking) = self.locking_clause {
-                    write!(
-                        sql,
-                        " FOR {}{}",
-                        match locking.strength {
-                            LockStrength::Update => "UPDATE",
-                            LockStrength::NoKeyUpdate => "NO KEY UPDATE",
-                            LockStrength::Share => "SHARE",
-                            LockStrength::KeyShare => "KEY SHARE",
-                        },
-                        match locking.acquire {
-                            LockAcquire::Wait => "",
-                            LockAcquire::NoWait => " NOWAIT",
-                            LockAcquire::SkipLocked => " SKIP LOCKED",
-                        }
-                    )
-                    .unwrap();
-                }
-
-                write!(sql, ";").unwrap();
+        for (idx, column) in self.exprs.iter().enumerate() {
+            column.push_to(builder);
+            if idx != self.exprs.len() - 1 {
+                builder.push_str(", ");
             }
         }
 
-        (sql, values)
+        builder.push_fmt(format_args!(" FROM \"{}\"", self.from));
+        for join in &self.joins {
+            builder.push_str(" ");
+            join.push_to(builder);
+        }
+
+        if let Some(condition) = &self.condition {
+            builder.push_str(" WHERE ");
+            condition.push_to(builder);
+        };
+
+        if !self.order_by.is_empty() {
+            builder.push_str(" ORDER BY ");
+            for (idx, entry) in self.order_by.iter().enumerate() {
+                if let Some(table_name) = &entry.table {
+                    builder.push_fmt(format_args!("\"{table_name}\"."));
+                };
+                match builder.dialect() {
+                    #[cfg(feature = "sqlite")]
+                    DBImpl::SQLite => builder.push_str(&entry.column),
+                    #[cfg(feature = "postgres")]
+                    DBImpl::Postgres => builder.push_fmt(format_args!("\"{}\"", entry.column)),
+                }
+                builder.push_str(match entry.ordering {
+                    Ordering::Asc => "",
+                    Ordering::Desc => " DESC",
+                });
+                if idx != self.order_by.len() - 1 {
+                    builder.push_str(", ");
+                }
+            }
+        }
+
+        if let Some(limit) = self.limit {
+            builder.push_fmt(format_args!(" LIMIT {limit}"));
+            if let Some(offset) = self.offset {
+                builder.push_fmt(format_args!(" OFFSET {offset}"));
+            }
+        };
+
+        #[cfg(feature = "postgres-only")]
+        if let Some(locking) = self.locking_clause {
+            builder.push_str(" FOR ");
+            builder.push_str(match locking.strength {
+                LockStrength::Update => "UPDATE",
+                LockStrength::NoKeyUpdate => "NO KEY UPDATE",
+                LockStrength::Share => "SHARE",
+                LockStrength::KeyShare => "KEY SHARE",
+            });
+            builder.push_str(match locking.acquire {
+                LockAcquire::Wait => "",
+                LockAcquire::NoWait => " NOWAIT",
+                LockAcquire::SkipLocked => " SKIP LOCKED",
+            });
+        }
+
+        builder.push_str(";");
     }
 }

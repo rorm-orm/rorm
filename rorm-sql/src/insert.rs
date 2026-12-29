@@ -1,11 +1,6 @@
-use std::fmt::Write;
-
-#[cfg(feature = "postgres")]
-use crate::db_specific::postgres;
-#[cfg(feature = "sqlite")]
-use crate::db_specific::sqlite;
+use crate::builder::BuildSql;
+use crate::builder::SqlBuilder;
 use crate::on_conflict::OnConflict;
-use crate::value::NullType;
 use crate::DBImpl;
 use crate::Value;
 
@@ -34,157 +29,63 @@ pub struct Insert<'a> {
 impl Insert<'_> {
     /// Constructs the sql string for `dialect`
     pub fn build(&self, dialect: DBImpl) -> (String, Vec<Value<'_>>) {
-        let mut lookup = Vec::new();
-        match dialect {
-            #[cfg(feature = "sqlite")]
-            DBImpl::SQLite => {
-                // Handle case, if no columns should be inserted, aka an empty insert
-                if self.columns.is_empty() {
-                    let mut s = format!(
-                        "INSERT {}INTO \"{}\" DEFAULT VALUES",
-                        match self.on_conflict {
-                            OnConflict::ABORT => "OR ABORT ",
-                            OnConflict::ROLLBACK => "OR ROLLBACK ",
-                        },
-                        self.table,
-                    );
+        let mut builder = SqlBuilder::new(dialect);
+        self.push_to(&mut builder);
+        builder.finish()
+    }
+}
 
-                    if let Some(ret_clause) = &self.returning {
-                        write!(s, " RETURNING ").unwrap();
+impl BuildSql for Insert<'_> {
+    fn push_to<'a>(&'a self, builder: &mut SqlBuilder<'a>) {
+        builder.push_str("INSERT ");
+        if builder.is_sqlite() {
+            builder.push_str(match self.on_conflict {
+                OnConflict::ABORT => "OR ABORT ",
+                OnConflict::ROLLBACK => "OR ROLLBACK ",
+            })
+        }
+        builder.push_fmt(format_args!("INTO \"{}\" ", self.table));
 
-                        for (idx, c) in ret_clause.iter().enumerate() {
-                            write!(s, "\"{c}\"").unwrap();
-
-                            if idx != ret_clause.len() - 1 {
-                                write!(s, ", ").unwrap();
-                            }
-                        }
-                    }
-                    write!(s, ";").unwrap();
-
-                    return (s, lookup);
+        if self.columns.is_empty() {
+            builder.push_str("DEFAULT VALUES");
+        } else {
+            builder.push_str("(");
+            for (idx, column) in self.columns.iter().enumerate() {
+                builder.push_fmt(format_args!("\"{column}\""));
+                if idx != self.columns.len() - 1 {
+                    builder.push_str(", ");
                 }
-
-                let mut s = format!(
-                    "INSERT {}INTO \"{}\" (",
-                    match self.on_conflict {
-                        OnConflict::ABORT => "OR ABORT ",
-                        OnConflict::ROLLBACK => "OR ROLLBACK ",
-                    },
-                    self.table,
-                );
-                for (idx, x) in self.columns.iter().enumerate() {
-                    write!(s, "\"{x}\"").unwrap();
-                    if idx != self.columns.len() - 1 {
-                        write!(s, ", ").unwrap();
-                    }
-                }
-                write!(s, ") VALUES ").unwrap();
-
-                for (idx, x) in self.row_values.iter().enumerate() {
-                    write!(s, "(").unwrap();
-                    for (idx_2, y) in x.iter().enumerate() {
-                        match y {
-                            Value::Choice(c) => write!(s, "{}", sqlite::fmt(c)).unwrap(),
-                            Value::Null(NullType::Choice) => write!(s, "NULL").unwrap(),
-                            _ => {
-                                lookup.push(*y);
-                                write!(s, "?").unwrap();
-                            }
-                        }
-                        if idx_2 != x.len() - 1 {
-                            write!(s, ", ").unwrap();
-                        }
-                    }
-                    write!(s, ")").unwrap();
-                    if idx != self.row_values.len() - 1 {
-                        write!(s, ", ").unwrap();
-                    }
-                }
-
-                if let Some(ret_clause) = &self.returning {
-                    write!(s, " RETURNING ").unwrap();
-
-                    for (idx, c) in ret_clause.iter().enumerate() {
-                        write!(s, "\"{c}\"").unwrap();
-
-                        if idx != ret_clause.len() - 1 {
-                            write!(s, ", ").unwrap();
-                        }
-                    }
-                }
-
-                write!(s, ";").unwrap();
-
-                (s, lookup)
             }
-            #[cfg(feature = "postgres")]
-            DBImpl::Postgres => {
-                if self.columns.is_empty() {
-                    let mut s = format!("INSERT INTO \"{}\" DEFAULT VALUES", self.table);
+            builder.push_str(") VALUES ");
 
-                    if let Some(ret_clause) = &self.returning {
-                        write!(s, " RETURNING ").unwrap();
+            for (idx, row) in self.row_values.iter().enumerate() {
+                builder.push_str("(");
 
-                        for (idx, c) in ret_clause.iter().enumerate() {
-                            write!(s, "\"{c}\"").unwrap();
-
-                            if idx != ret_clause.len() - 1 {
-                                write!(s, ", ").unwrap();
-                            }
-                        }
-                    }
-                    write!(s, ";").unwrap();
-
-                    return (s, lookup);
-                }
-
-                let mut s = format!("INSERT INTO \"{}\" (", self.table);
-                for (idx, x) in self.columns.iter().enumerate() {
-                    write!(s, "\"{x}\"").unwrap();
-                    if idx != self.columns.len() - 1 {
-                        write!(s, ", ").unwrap();
-                    }
-                }
-                write!(s, ") VALUES ").unwrap();
-
-                for (idx, x) in self.row_values.iter().enumerate() {
-                    write!(s, "(").unwrap();
-                    for (idx_2, y) in x.iter().enumerate() {
-                        match y {
-                            Value::Choice(c) => write!(s, "{}", postgres::fmt(c)).unwrap(),
-                            Value::Null(NullType::Choice) => write!(s, "NULL").unwrap(),
-                            _ => {
-                                lookup.push(*y);
-                                write!(s, "${}", lookup.len()).unwrap();
-                            }
-                        }
-                        if idx_2 != x.len() - 1 {
-                            write!(s, ", ").unwrap();
-                        }
-                    }
-                    write!(s, ")").unwrap();
-                    if idx != self.row_values.len() - 1 {
-                        write!(s, ", ").unwrap();
+                for (idx_2, column) in row.iter().enumerate() {
+                    builder.push_value(*column);
+                    if idx_2 != row.len() - 1 {
+                        builder.push_str(", ");
                     }
                 }
 
-                if let Some(ret_clause) = &self.returning {
-                    write!(s, " RETURNING ").unwrap();
-
-                    for (idx, c) in ret_clause.iter().enumerate() {
-                        write!(s, "\"{c}\"").unwrap();
-
-                        if idx != ret_clause.len() - 1 {
-                            write!(s, ", ").unwrap();
-                        }
-                    }
+                builder.push_str(")");
+                if idx != self.row_values.len() - 1 {
+                    builder.push_str(", ");
                 }
-
-                write!(s, ";").unwrap();
-
-                (s, lookup)
             }
         }
+
+        if let Some(ret_clause) = &self.returning {
+            builder.push_str(" RETURNING ");
+
+            for (idx, column) in ret_clause.iter().enumerate() {
+                builder.push_fmt(format_args!("\"{column}\""));
+
+                if idx != ret_clause.len() - 1 {
+                    builder.push_str(", ");
+                }
+            }
+        }
+        builder.push_str(";");
     }
 }

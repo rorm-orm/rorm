@@ -1,6 +1,5 @@
-use std::fmt::Write;
-
-use crate::expr::BuildCondition;
+use crate::builder::BuildSql;
+use crate::builder::SqlBuilder;
 use crate::expr::Expr;
 use crate::expr::ExprLeaf;
 use crate::join_table::JoinedTarget;
@@ -26,72 +25,43 @@ pub struct Delete<ExprLeaf> {
 impl<Leaf: ExprLeaf> Delete<Leaf> {
     /// Constructs the sql string for `dialect`
     pub fn build(&self, dialect: DBImpl) -> (String, Vec<Value<'_>>) {
-        let mut lookup = Vec::new();
-        match dialect {
-            #[cfg(feature = "sqlite")]
-            DBImpl::SQLite => {
-                let target = JoinedTarget::new(&self.table, self.joins.as_ref());
-                let mut s = String::from("DELETE FROM ");
-                target.write_target(&mut s);
+        let mut builder = SqlBuilder::new(dialect);
+        self.push_to(&mut builder);
+        builder.finish()
+    }
+}
 
-                // SQLite has no `DELETE … USING`
-                if target.has_joins() {
-                    write!(s, " WHERE EXISTS (SELECT 1 FROM ").unwrap();
-                    target.write_tables_and_where(
-                        &mut s,
-                        DBImpl::SQLite,
-                        self.condition.as_ref(),
-                        &mut lookup,
-                    );
-                    write!(s, ");").unwrap();
-                    return (s, lookup);
+impl<Leaf: ExprLeaf> BuildSql for Delete<Leaf> {
+    fn push_to<'a>(&'a self, builder: &mut SqlBuilder<'a>) {
+        builder.push_str("DELETE FROM ");
+
+        let target = JoinedTarget::new(&self.table, self.joins.as_ref());
+        target.push_target_to(builder);
+
+        if target.has_joins() {
+            match builder.dialect() {
+                #[cfg(feature = "postgres")]
+                DBImpl::Postgres => {
+                    builder.push_str(" USING ");
+                    target.push_tables_and_where_to(self.condition.as_ref(), builder);
                 }
-
-                write!(s, " ").unwrap();
-                if let Some(where_clause) = &self.condition {
-                    write!(
-                        s,
-                        "WHERE {} ",
-                        where_clause.build(DBImpl::SQLite, &mut lookup)
-                    )
-                    .unwrap();
+                #[cfg(feature = "sqlite")]
+                DBImpl::SQLite => {
+                    // SQLite has no `DELETE … USING`
+                    builder.push_str(" WHERE EXISTS (SELECT 1 FROM ");
+                    target.push_tables_and_where_to(self.condition.as_ref(), builder);
+                    builder.push_str(")");
                 }
-
-                write!(s, ";").unwrap();
-                (s, lookup)
             }
-            #[cfg(feature = "postgres")]
-            DBImpl::Postgres => {
-                let target = JoinedTarget::new(&self.table, self.joins.as_ref());
-                let mut s = String::from("DELETE FROM ");
-                target.write_target(&mut s);
-
-                if target.has_joins() {
-                    write!(s, " USING ").unwrap();
-                    target.write_tables_and_where(
-                        &mut s,
-                        DBImpl::Postgres,
-                        self.condition.as_ref(),
-                        &mut lookup,
-                    );
-                    write!(s, ";").unwrap();
-                    return (s, lookup);
-                }
-
-                write!(s, " ").unwrap();
-                if let Some(where_clause) = &self.condition {
-                    write!(
-                        s,
-                        "WHERE {} ",
-                        where_clause.build(DBImpl::Postgres, &mut lookup)
-                    )
-                    .unwrap();
-                }
-
-                write!(s, ";").unwrap();
-                (s, lookup)
+        } else {
+            builder.push_str(" ");
+            if let Some(condition) = &self.condition {
+                builder.push_str("WHERE ");
+                condition.push_to(builder);
             }
         }
+
+        builder.push_str(";");
     }
 }
 

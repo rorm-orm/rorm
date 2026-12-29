@@ -42,6 +42,7 @@ pub mod update;
 /// Implementation of supported datatypes
 pub mod value;
 
+pub mod builder;
 mod db_specific;
 #[cfg(test)]
 mod test_util;

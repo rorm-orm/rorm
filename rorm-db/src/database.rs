@@ -376,7 +376,7 @@ pub async fn update<Leaf: ExprLeaf>(
         joins,
     };
 
-    let (query_string, bind_params) = q.build(executor.dialect())?;
+    let (query_string, bind_params) = q.build(executor.dialect());
 
     executor
         .fetch_affected_rows(query_string, bind_params)

@@ -1,12 +1,5 @@
-use std::fmt::Debug;
-use std::fmt::Error;
-use std::fmt::Write;
-
-#[cfg(feature = "postgres")]
-use crate::db_specific::postgres;
-#[cfg(feature = "sqlite")]
-use crate::db_specific::sqlite;
-use crate::value::NullType;
+use crate::builder::BuildSql;
+use crate::builder::SqlBuilder;
 use crate::value::Value;
 use crate::DBImpl;
 
@@ -185,88 +178,47 @@ pub enum NaryOperator {
     Or,
 }
 
-/**
-Trait implementing constructing sql queries from a condition tree.
-
-This trait auto implements `build` which has a simpler api from the more complex `build_to_writer`.
- */
-pub trait BuildCondition {
-    /**
-    This method is used to convert a condition to SQL.
-     */
-    fn build<'a>(&'a self, dialect: DBImpl, lookup: &mut Vec<Value<'a>>) -> String {
-        let mut string = String::new();
-        self.build_to_writer(&mut string, dialect, lookup)
-            .expect("Writing to a string shouldn't fail");
-        string
-    }
-
-    /**
-    This method is used to convert a condition to SQL without allocating a dedicated string.
-     */
-    fn build_to_writer<'a>(
-        &'a self,
-        writer: &mut impl Write,
-        dialect: DBImpl,
-        lookup: &mut Vec<Value<'a>>,
-    ) -> Result<(), Error>;
-}
-
-impl<Leaf: ExprLeaf> BuildCondition for ExprNary<Leaf> {
-    fn build_to_writer<'a>(
-        &'a self,
-        writer: &mut impl Write,
-        dialect: DBImpl,
-        lookup: &mut Vec<Value<'a>>,
-    ) -> Result<(), Error> {
+impl<Leaf: ExprLeaf> BuildSql for ExprNary<Leaf> {
+    fn push_to<'a>(&'a self, builder: &mut SqlBuilder<'a>) {
         let keyword = match self.op {
             NaryOperator::And => "AND ",
             NaryOperator::Or => "OR ",
         };
-        write!(writer, "(")?;
+        builder.push_str("(");
         let mut args = self.args.iter();
         if let Some(first) = args.next() {
-            first.build_to_writer(writer, dialect, lookup)?;
+            first.push_to(builder);
             for arg in args {
-                write!(writer, " {keyword}")?;
-                arg.build_to_writer(writer, dialect, lookup)?;
+                builder.push_str(" ");
+                builder.push_str(keyword);
+                arg.push_to(builder);
             }
         }
-        write!(writer, ")")?;
-        Ok(())
+        builder.push_str(")");
     }
 }
 
-impl<Leaf: ExprLeaf> BuildCondition for ExprTernary<Leaf> {
-    fn build_to_writer<'a>(
-        &'a self,
-        writer: &mut impl Write,
-        dialect: DBImpl,
-        lookup: &mut Vec<Value<'a>>,
-    ) -> Result<(), Error> {
+impl<Leaf: ExprLeaf> BuildSql for ExprTernary<Leaf> {
+    fn push_to<'a>(&'a self, builder: &mut SqlBuilder<'a>) {
         let [lhs, mhs, rhs] = &*self.args;
         let keyword = match self.op {
             TernaryOperator::Between => "BETWEEN",
             TernaryOperator::NotBetween => "NOT BETWEEN",
         };
-        write!(writer, "(")?;
-        lhs.build_to_writer(writer, dialect, lookup)?;
-        write!(writer, " {keyword} ")?;
-        mhs.build_to_writer(writer, dialect, lookup)?;
-        write!(writer, " AND ")?;
-        rhs.build_to_writer(writer, dialect, lookup)?;
-        write!(writer, ")")?;
-        Ok(())
+        builder.push_str("(");
+        lhs.push_to(builder);
+        builder.push_str(" ");
+        builder.push_str(keyword);
+        builder.push_str(" ");
+        mhs.push_to(builder);
+        builder.push_str(" AND ");
+        rhs.push_to(builder);
+        builder.push_str(")");
     }
 }
 
-impl<Leaf: ExprLeaf> BuildCondition for ExprBinary<Leaf> {
-    fn build_to_writer<'a>(
-        &'a self,
-        writer: &mut impl Write,
-        dialect: DBImpl,
-        lookup: &mut Vec<Value<'a>>,
-    ) -> Result<(), Error> {
+impl<Leaf: ExprLeaf> BuildSql for ExprBinary<Leaf> {
+    fn push_to<'a>(&'a self, builder: &mut SqlBuilder<'a>) {
         let [lhs, rhs] = &*self.args;
         let keyword = match self.op {
             BinaryOperator::Equals => "=",
@@ -298,34 +250,30 @@ impl<Leaf: ExprLeaf> BuildCondition for ExprBinary<Leaf> {
             #[cfg(feature = "postgres-only")]
             BinaryOperator::NotEqualsAny => "<> ANY(",
         };
-        write!(writer, "(")?;
-        lhs.build_to_writer(writer, dialect, lookup)?;
-        write!(writer, " {keyword} ")?;
-        rhs.build_to_writer(writer, dialect, lookup)?;
+        builder.push_str("(");
+        lhs.push_to(builder);
+        builder.push_str(" ");
+        builder.push_str(keyword);
+        builder.push_str(" ");
+        rhs.push_to(builder);
         #[cfg(feature = "sqlite")]
-        if matches!(dialect, DBImpl::SQLite) && matches!(keyword, "LIKE" | "NOT LIKE") {
+        if matches!(builder.dialect(), DBImpl::SQLite) && matches!(keyword, "LIKE" | "NOT LIKE") {
             // Sqlite does not default it
-            write!(writer, " ESCAPE '\'")?;
+            builder.push_str(" ESCAPE '\'");
         }
         #[cfg(feature = "postgres-only")]
         if matches!(
             self.operator,
             BinaryOperator::EqualsAny | BinaryOperator::NotEqualsAny
         ) {
-            write!(writer, ")")?;
+            builder.push_str(")");
         }
-        write!(writer, ")")?;
-        Ok(())
+        builder.push_str(")");
     }
 }
 
-impl<Leaf: ExprLeaf> BuildCondition for ExprUnary<Leaf> {
-    fn build_to_writer<'a>(
-        &'a self,
-        writer: &mut impl Write,
-        dialect: DBImpl,
-        lookup: &mut Vec<Value<'a>>,
-    ) -> Result<(), Error> {
+impl<Leaf: ExprLeaf> BuildSql for ExprUnary<Leaf> {
+    fn push_to<'a>(&'a self, builder: &mut SqlBuilder<'a>) {
         let (postfix, keyword) = match self.op {
             UnaryOperator::IsNull => (true, "IS NULL"),
             UnaryOperator::IsNotNull => (true, "IS NOT NULL"),
@@ -333,75 +281,49 @@ impl<Leaf: ExprLeaf> BuildCondition for ExprUnary<Leaf> {
             UnaryOperator::NotExists => (false, "NOT EXISTS"),
             UnaryOperator::Not => (false, "NOT"),
         };
-        write!(writer, "(")?;
+        builder.push_str("(");
         if postfix {
-            self.arg.build_to_writer(writer, dialect, lookup)?;
-            write!(writer, " {keyword}")?;
+            self.arg.push_to(builder);
+            builder.push_str(" ");
+            builder.push_str(keyword);
         } else {
-            write!(writer, "{keyword} ")?;
-            self.arg.build_to_writer(writer, dialect, lookup)?;
+            builder.push_str(keyword);
+            builder.push_str(" ");
+            self.arg.push_to(builder);
         }
-        write!(writer, ")")?;
-        Ok(())
+        builder.push_str(")");
     }
 }
 
-impl<Leaf: ExprLeaf> BuildCondition for Expr<Leaf> {
-    fn build_to_writer<'a>(
-        &'a self,
-        writer: &mut impl Write,
-        dialect: DBImpl,
-        lookup: &mut Vec<Value<'a>>,
-    ) -> Result<(), Error> {
+impl<Leaf: ExprLeaf> BuildSql for Expr<Leaf> {
+    fn push_to<'a>(&'a self, builder: &mut SqlBuilder<'a>) {
         match self {
             Expr::Leaf(x) => match x.column_or_value() {
                 ColumnOrValue::Column {
                     table_name,
                     column_name,
-                } => match dialect {
+                } => match builder.dialect() {
                     #[cfg(feature = "sqlite")]
                     DBImpl::SQLite => {
                         if let Some(table_name) = table_name {
-                            write!(writer, "\"{table_name}\".")?;
+                            builder.push_fmt(format_args!("\"{table_name}\"."));
                         }
-                        write!(writer, "{column_name}")
+                        builder.push_str(column_name);
                     }
                     #[cfg(feature = "postgres")]
                     DBImpl::Postgres => {
                         if let Some(table_name) = table_name {
-                            write!(writer, "\"{table_name}\".")?;
+                            builder.push_fmt(format_args!("\"{table_name}\"."));
                         }
-                        write!(writer, "{column_name}")
+                        builder.push_str(column_name);
                     }
                 },
-                ColumnOrValue::Value(value) => match value {
-                    Value::Choice(c) => match dialect {
-                        #[cfg(feature = "sqlite")]
-                        DBImpl::SQLite => write!(writer, "{}", sqlite::fmt(&c)),
-                        #[cfg(feature = "postgres")]
-                        DBImpl::Postgres => write!(writer, "{}", postgres::fmt(&c)),
-                    },
-                    Value::Null(NullType::Choice) => write!(writer, "NULL"),
-
-                    _ => {
-                        lookup.push(value.clone());
-                        match dialect {
-                            #[cfg(feature = "sqlite")]
-                            DBImpl::SQLite => {
-                                write!(writer, "?")
-                            }
-                            #[cfg(feature = "postgres")]
-                            DBImpl::Postgres => {
-                                write!(writer, "${}", lookup.len())
-                            }
-                        }
-                    }
-                },
+                ColumnOrValue::Value(x) => builder.push_value(x),
             },
-            Expr::Unary(x) => x.build_to_writer(writer, dialect, lookup),
-            Expr::Binary(x) => x.build_to_writer(writer, dialect, lookup),
-            Expr::Ternary(x) => x.build_to_writer(writer, dialect, lookup),
-            Expr::Nary(x) => x.build_to_writer(writer, dialect, lookup),
+            Expr::Unary(x) => x.push_to(builder),
+            Expr::Binary(x) => x.push_to(builder),
+            Expr::Ternary(x) => x.push_to(builder),
+            Expr::Nary(x) => x.push_to(builder),
         }
     }
 }
