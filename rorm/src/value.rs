@@ -1,6 +1,4 @@
-//! A high-level generic condition tree
-//!
-//! It is basically a generic version of the [`rorm_sql::Condition`](rorm_db::sql::expr::Expr) tree.
+//! SQL value
 
 use std::borrow::Cow;
 

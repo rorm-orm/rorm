@@ -25,16 +25,16 @@ pub fn generate_db_enum(parsed: &ParsedDbEnum, config: &MacroConfig) -> TokenStr
                     #rorm_path::db::sql::value::NullType::Choice
                 ];
 
-                fn into_values<'a>(self) -> #rorm_path::fields::traits::FieldColumns<Self, #rorm_path::conditions::Value<'a>> {
-                    [#rorm_path::conditions::Value::Choice(::std::borrow::Cow::Borrowed(match self {
+                fn into_values<'a>(self) -> #rorm_path::fields::traits::FieldColumns<Self, #rorm_path::value::Value<'a>> {
+                    [#rorm_path::value::Value::Choice(::std::borrow::Cow::Borrowed(match self {
                         #(
                             Self::#variants => stringify!(#variants),
                         )*
                     }))]
                 }
 
-                fn as_values(&self) -> #rorm_path::fields::traits::FieldColumns<Self, #rorm_path::conditions::Value<'_>> {
-                    [#rorm_path::conditions::Value::Choice(::std::borrow::Cow::Borrowed(match self {
+                fn as_values(&self) -> #rorm_path::fields::traits::FieldColumns<Self, #rorm_path::value::Value<'_>> {
+                    [#rorm_path::value::Value::Choice(::std::borrow::Cow::Borrowed(match self {
                         #(
                             Self::#variants => stringify!(#variants),
                         )*
@@ -59,7 +59,7 @@ pub fn generate_db_enum(parsed: &ParsedDbEnum, config: &MacroConfig) -> TokenStr
                 type GetNames = #rorm_path::fields::utils::get_names::single_column_name;
             }
             impl<'a> #rorm_path::fields::traits::into_value::IntoValue<'a> for #ident {
-                fn into_value(self) -> #rorm_path::conditions::Value<'a> {
+                fn into_value(self) -> #rorm_path::value::Value<'a> {
                     let [value] = #rorm_path::fields::traits::FieldType::into_values(self);
                     value
                 }

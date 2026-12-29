@@ -2,7 +2,6 @@
 
 use rorm_declaration::imr;
 
-use crate::conditions::Value;
 use crate::crud::selector::Selector;
 use crate::expr::Expr;
 use crate::fields::proxy;
@@ -13,6 +12,7 @@ use crate::internal::hmr::AsImr;
 use crate::internal::hmr::Source;
 use crate::internal::relation_path::Path;
 use crate::internal::ConstRef;
+use crate::value::Value;
 
 /// Trait implemented on Patches i.e. a subset of a model's fields.
 ///
@@ -134,7 +134,7 @@ pub trait Identifiable: Patch {
     /// Get a reference to the primary key
     fn get_primary_key(&self) -> &<<Self::Model as Model>::Primary as Field>::Type;
 
-    /// Build a [Condition](crate::conditions::Condition)
+    /// Build a [Condition](crate::value::Condition)
     /// which only applies to this instance by comparing the primary key.
     fn as_condition(&self) -> Expr<'_> {
         Expr::equals(

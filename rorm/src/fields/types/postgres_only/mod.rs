@@ -3,11 +3,11 @@ use std::borrow::Cow;
 use bit_vec::BitVec;
 use mac_address::MacAddress;
 
-use crate::conditions::Value;
 use crate::fields::traits::into_value::IntoValue;
 use crate::fields::traits::simple::SimpleFieldEq;
 use crate::fields::traits::simple::SimpleFieldIn;
 use crate::impl_FieldType;
+use crate::value::Value;
 
 mod ip;
 

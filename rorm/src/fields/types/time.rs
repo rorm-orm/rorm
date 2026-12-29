@@ -3,13 +3,13 @@ use time::OffsetDateTime;
 use time::PrimitiveDateTime;
 use time::Time;
 
-use crate::conditions::Value;
 use crate::fields::traits::into_value::IntoValue;
 use crate::fields::traits::simple::SimpleFieldEq;
 use crate::fields::traits::simple::SimpleFieldIn;
 use crate::fields::traits::simple::SimpleFieldOrd;
 use crate::impl_FieldMin_FieldMax;
 use crate::impl_FieldType;
+use crate::value::Value;
 
 impl_FieldType!(Time, TimeTime);
 impl<'a> IntoValue<'a> for Time {

@@ -1,4 +1,3 @@
-use rorm::conditions::Value;
 use rorm::db::row::RowError;
 use rorm::db::sql::value::NullType;
 use rorm::fields::traits::Array;
@@ -7,6 +6,7 @@ use rorm::fields::traits::FieldType;
 use rorm::fields::utils::get_annotations::forward_annotations;
 use rorm::fields::utils::get_names::single_column_name;
 use rorm::prelude::ForeignModel;
+use rorm::value::Value;
 use rorm::Model;
 use rorm::Patch;
 use rorm::Row;

@@ -10,12 +10,12 @@ use rorm_db::Row;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 
-use crate::conditions::Value;
 use crate::fields::traits::Array;
 use crate::fields::traits::FieldColumns;
 use crate::fields::traits::FieldType;
 use crate::fields::utils::get_annotations::forward_annotations;
 use crate::fields::utils::get_names::single_column_name;
+use crate::value::Value;
 
 /// Stores data by serializing it to message pack.
 ///

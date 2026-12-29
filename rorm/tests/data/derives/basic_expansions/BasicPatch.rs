@@ -39,8 +39,8 @@ impl ::rorm::model::Patch for BasicPatch {
     type Model = BasicModel;
     type ValueSpaceImpl = __BasicPatch_ValueSpaceImpl;
     fn push_columns(columns: &mut Vec<::rorm::fields::utils::column_name::ColumnName>) {}
-    fn push_references<'a>(&'a self, values: &mut Vec<::rorm::conditions::Value<'a>>) {}
-    fn push_values(self, values: &mut Vec<::rorm::conditions::Value>) {}
+    fn push_references<'a>(&'a self, values: &mut Vec<::rorm::value::Value<'a>>) {}
+    fn push_values(self, values: &mut Vec<::rorm::value::Value>) {}
 }
 impl<'a> ::rorm::internal::patch::IntoPatchCow<'a> for BasicPatch {
     type Patch = BasicPatch;

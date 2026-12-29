@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 use std::fmt;
 use std::fmt::Write;
+use std::marker::PhantomData;
 use std::mem;
 use std::ops::Deref;
 use std::ops::DerefMut;
@@ -14,7 +15,6 @@ use tracing::trace;
 use tracing::trace_span;
 use tracing::Span;
 
-use crate::conditions::Value;
 use crate::crud::selector::AggregatedColumn;
 use crate::expr::Expr;
 use crate::expr::Join;
@@ -23,13 +23,10 @@ use crate::fields::traits::Array;
 use crate::fields::traits::FieldType;
 use crate::fields::utils::column_name::ColumnName;
 use crate::internal::field::Field;
-use crate::internal::query_context::flat_conditions::FlatCondition;
 use crate::internal::relation_path::Path;
 use crate::internal::relation_path::PathField;
 use crate::internal::relation_path::PathId;
 use crate::Model;
-
-pub mod flat_conditions;
 
 /// Context for creating queries.
 ///
@@ -41,8 +38,7 @@ pub struct QueryContext<'v> {
     join_aliases: HashMap<PathId, String>,
     selects: Vec<Select>,
     joins: Vec<QueryContextJoin>,
-    conditions: Vec<FlatCondition>,
-    values: Vec<Value<'v>>,
+    _values: PhantomData<&'v ()>,
 }
 impl Default for QueryContext<'_> {
     fn default() -> Self {
@@ -52,8 +48,7 @@ impl Default for QueryContext<'_> {
             join_aliases: Default::default(),
             selects: Default::default(),
             joins: Default::default(),
-            conditions: Default::default(),
-            values: Default::default(),
+            _values: PhantomData,
         }
     }
 }

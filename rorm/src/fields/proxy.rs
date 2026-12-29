@@ -7,8 +7,6 @@ use std::mem::ManuallyDrop;
 use ipnetwork::IpNetwork;
 use rorm_db::sql::aggregation::SelectAggregator;
 
-#[cfg(feature = "postgres-only")]
-use crate::conditions::Value;
 use crate::crud::selector::AggregatedColumn;
 use crate::crud::selector::PathedSelector;
 use crate::crud::selector::Selector;
@@ -32,6 +30,8 @@ use crate::internal::field::SingleColumnField;
 use crate::internal::relation_path::Path;
 use crate::internal::relation_path::PathField;
 use crate::sealed;
+#[cfg(feature = "postgres-only")]
+use crate::value::Value;
 
 /// This unit struct acts as a proxy exposing a model's field (the field's declaration not its value)
 /// as a value to pass around and call methods on.

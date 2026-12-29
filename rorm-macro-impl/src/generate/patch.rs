@@ -148,13 +148,13 @@ pub fn partially_generate_patch(
                 );
             )*}
 
-            fn push_references<'a>(&'a self, values: &mut Vec<#rorm_path::conditions::Value<'a>>) {
+            fn push_references<'a>(&'a self, values: &mut Vec<#rorm_path::value::Value<'a>>) {
                 #(
                     values.extend(#rorm_path::fields::traits::FieldType::as_values(&self.#fields__ident));
                 )*
             }
 
-            fn push_values(self, values: &mut Vec<#rorm_path::conditions::Value>) {
+            fn push_values(self, values: &mut Vec<#rorm_path::value::Value>) {
                 #(
                     values.extend(#rorm_path::fields::traits::FieldType::into_values(self.#fields__ident));
                 )*

@@ -17,18 +17,18 @@ const _: () = {
         };
         fn into_values<'a>(
             self,
-        ) -> ::rorm::fields::traits::FieldColumns<Self, ::rorm::conditions::Value<'a>> {
+        ) -> ::rorm::fields::traits::FieldColumns<Self, ::rorm::value::Value<'a>> {
             let mut builder = ::rorm::internal::field::multi_column::ArrayBuilder::new(
-                ::std::array::from_fn(|_| ::rorm::conditions::Value::Bool(false)),
+                ::std::array::from_fn(|_| ::rorm::value::Value::Bool(false)),
             );
             builder.extend(self.description.into_values());
             builder.finish()
         }
         fn as_values(
             &self,
-        ) -> ::rorm::fields::traits::FieldColumns<Self, ::rorm::conditions::Value<'_>> {
+        ) -> ::rorm::fields::traits::FieldColumns<Self, ::rorm::value::Value<'_>> {
             let mut builder = ::rorm::internal::field::multi_column::ArrayBuilder::new(
-                ::std::array::from_fn(|_| ::rorm::conditions::Value::Bool(false)),
+                ::std::array::from_fn(|_| ::rorm::value::Value::Bool(false)),
             );
             builder.extend(self.description.as_values());
             builder.finish()

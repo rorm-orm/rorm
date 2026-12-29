@@ -16,7 +16,6 @@ use serde::Deserializer;
 use serde::Serialize;
 use serde::Serializer;
 
-use crate::conditions::Value;
 use crate::fields::traits::into_value::IntoValue;
 use crate::fields::traits::simple::SimpleFieldEq;
 #[cfg(feature = "postgres-only")]
@@ -33,6 +32,7 @@ use crate::fields::utils::get_annotations::merge_annotations;
 use crate::fields::utils::get_names::single_column_name;
 use crate::internal::hmr::annotations::Annotations;
 use crate::internal::hmr::annotations::MaxLength;
+use crate::value::Value;
 
 /// String which is restricted to a maximum length
 ///

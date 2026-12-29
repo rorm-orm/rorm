@@ -6,7 +6,6 @@ use rorm_db::row::RowError;
 use rorm_db::sql::value::NullType;
 use rorm_db::Row;
 
-use crate::conditions::Value;
 use crate::const_fn;
 use crate::fields::traits::simple::SimpleFieldEq;
 use crate::fields::traits::simple::SimpleFieldIn;
@@ -31,6 +30,7 @@ use crate::internal::hmr::annotations::OnDelete;
 use crate::internal::hmr::annotations::OnUpdate;
 use crate::model::Model;
 use crate::sealed;
+use crate::value::Value;
 
 impl<FF> FieldType for CascadingForeignModelByField<FF>
 where

@@ -52,7 +52,6 @@ pub use crate::crud::insert::insert;
 pub use crate::crud::query::query;
 pub use crate::crud::update::update;
 
-pub mod conditions;
 pub mod crud;
 pub mod expr;
 pub mod fields;
@@ -60,6 +59,7 @@ pub mod internal;
 pub mod model;
 #[cfg(feature = "testing")]
 pub mod testing;
+pub mod value;
 
 /// This slice is populated by the [`Model`] macro with all models.
 ///

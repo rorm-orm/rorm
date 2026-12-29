@@ -12,9 +12,9 @@ const _: () = {
         > = [::rorm::db::sql::value::NullType::Choice];
         fn into_values<'a>(
             self,
-        ) -> ::rorm::fields::traits::FieldColumns<Self, ::rorm::conditions::Value<'a>> {
+        ) -> ::rorm::fields::traits::FieldColumns<Self, ::rorm::value::Value<'a>> {
             [
-                ::rorm::conditions::Value::Choice(
+                ::rorm::value::Value::Choice(
                     ::std::borrow::Cow::Borrowed(
                         match self {
                             Self::Foo => stringify!(Foo),
@@ -27,9 +27,9 @@ const _: () = {
         }
         fn as_values(
             &self,
-        ) -> ::rorm::fields::traits::FieldColumns<Self, ::rorm::conditions::Value<'_>> {
+        ) -> ::rorm::fields::traits::FieldColumns<Self, ::rorm::value::Value<'_>> {
             [
-                ::rorm::conditions::Value::Choice(
+                ::rorm::value::Value::Choice(
                     ::std::borrow::Cow::Borrowed(
                         match self {
                             Self::Foo => stringify!(Foo),
@@ -65,7 +65,7 @@ const _: () = {
         type GetNames = ::rorm::fields::utils::get_names::single_column_name;
     }
     impl<'a> ::rorm::fields::traits::into_value::IntoValue<'a> for BasicEnum {
-        fn into_value(self) -> ::rorm::conditions::Value<'a> {
+        fn into_value(self) -> ::rorm::value::Value<'a> {
             let [value] = ::rorm::fields::traits::FieldType::into_values(self);
             value
         }

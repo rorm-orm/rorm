@@ -6,7 +6,6 @@ use rorm_db::sql::value::NullType;
 use rorm_db::Row;
 use url::Url;
 
-use crate::conditions::Value;
 use crate::fields::traits::into_value::IntoValue;
 use crate::fields::traits::simple::SimpleFieldEq;
 use crate::fields::traits::simple::SimpleFieldIn;
@@ -15,6 +14,7 @@ use crate::fields::traits::FieldColumns;
 use crate::fields::traits::FieldType;
 use crate::fields::utils::get_annotations::forward_annotations;
 use crate::fields::utils::get_names::single_column_name;
+use crate::value::Value;
 
 impl FieldType for Url {
     type Columns = Array<1>;

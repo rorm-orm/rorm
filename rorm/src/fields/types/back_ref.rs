@@ -12,7 +12,6 @@ use rorm_db::sql::value::NullType;
 use rorm_db::Error;
 use rorm_db::Row;
 
-use crate::conditions::Value;
 use crate::crud::query::query;
 use crate::expr::Expr;
 use crate::fields::proxy;
@@ -28,6 +27,7 @@ use crate::internal::field::foreign_model::ForeignModelTrait;
 use crate::internal::field::Field;
 use crate::internal::field::SingleColumnField;
 use crate::model::GetField;
+use crate::value::Value;
 #[allow(unused_imports)] // clion needs this import to access Patch::field on a Model
 use crate::Patch;
 

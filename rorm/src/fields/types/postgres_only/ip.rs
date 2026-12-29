@@ -7,12 +7,12 @@ use ipnetwork::Ipv4Network;
 use ipnetwork::Ipv6Network;
 use rorm_db::row::RowError;
 
-use crate::conditions::Value;
 use crate::fields::traits::into_value::IntoValue;
 use crate::fields::traits::simple::SimpleFieldEq;
 use crate::fields::traits::simple::SimpleFieldIn;
 use crate::fields::traits::FieldType;
 use crate::impl_FieldType;
+use crate::value::Value;
 use crate::Row;
 
 impl_FieldType!(IpNetwork, IpNetwork);

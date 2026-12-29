@@ -2,7 +2,6 @@ use rorm_db::row::RowError;
 use rorm_db::sql::value::NullType;
 use rorm_db::Row;
 
-use crate::conditions::Value;
 use crate::const_fn;
 use crate::expr::Expr;
 use crate::fields::proxy::FieldProxy;
@@ -21,6 +20,7 @@ use crate::fields::traits::FieldType;
 use crate::fields::utils::const_fn::ConstFn;
 use crate::fields::utils::const_fn::Contains;
 use crate::internal::hmr::annotations::Annotations;
+use crate::value::Value;
 
 impl<'rhs, T, Rhs: 'rhs, Any> FieldEq<'rhs, Option<Rhs>, private::OptionFieldEq<Any>> for Option<T>
 where

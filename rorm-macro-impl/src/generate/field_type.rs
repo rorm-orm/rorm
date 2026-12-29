@@ -55,9 +55,9 @@ pub fn generate_field_type(field_type: &AnalyzedFieldType, config: &MacroConfig)
                 builder.finish_const()
             };
 
-            fn into_values<'a>(self) -> #rorm_path::fields::traits::FieldColumns<Self, #rorm_path::conditions::Value<'a>> {
+            fn into_values<'a>(self) -> #rorm_path::fields::traits::FieldColumns<Self, #rorm_path::value::Value<'a>> {
                 let mut builder = #rorm_path::internal::field::multi_column::ArrayBuilder::new(
-                    ::std::array::from_fn(|_| #rorm_path::conditions::Value::Bool(false))
+                    ::std::array::from_fn(|_| #rorm_path::value::Value::Bool(false))
                 );
                 #(
                     builder.extend(self.#fields__ident.into_values());
@@ -65,9 +65,9 @@ pub fn generate_field_type(field_type: &AnalyzedFieldType, config: &MacroConfig)
                 builder.finish()
             }
 
-            fn as_values(&self) -> #rorm_path::fields::traits::FieldColumns<Self, #rorm_path::conditions::Value<'_>> {
+            fn as_values(&self) -> #rorm_path::fields::traits::FieldColumns<Self, #rorm_path::value::Value<'_>> {
                 let mut builder = #rorm_path::internal::field::multi_column::ArrayBuilder::new(
-                    ::std::array::from_fn(|_| #rorm_path::conditions::Value::Bool(false))
+                    ::std::array::from_fn(|_| #rorm_path::value::Value::Bool(false))
                 );
                 #(
                     builder.extend(self.#fields__ident.as_values());

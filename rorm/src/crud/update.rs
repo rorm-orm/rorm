@@ -9,7 +9,6 @@ use rorm_db::sql::builder::SqlBuilder;
 use rorm_db::sql::on_conflict::OnConflict;
 use rorm_db::sql::update::Update;
 
-use crate::conditions::Value;
 use crate::crud::selector::Selector;
 use crate::expr::Expr;
 use crate::expr::Joins;
@@ -23,6 +22,7 @@ use crate::internal::patch::IntoPatchCow;
 use crate::internal::patch::PatchCow;
 use crate::internal::query_context::QueryContext;
 use crate::model::Identifiable;
+use crate::value::Value;
 use crate::Model;
 use crate::Patch;
 

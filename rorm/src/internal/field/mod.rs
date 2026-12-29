@@ -40,7 +40,6 @@
 
 use rorm_declaration::imr;
 
-use crate::conditions::Value;
 use crate::fields::proxy::FieldProxy;
 use crate::fields::proxy::FieldProxyImpl;
 use crate::internal::hmr::annotations::Annotations;
@@ -51,6 +50,7 @@ use crate::internal::relation_path::Path;
 use crate::internal::relation_path::PathField;
 use crate::internal::relation_path::PathFieldType;
 use crate::model::Model;
+use crate::value::Value;
 
 pub mod cascading_foreign_model;
 pub mod foreign_model;

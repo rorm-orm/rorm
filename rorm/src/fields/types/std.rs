@@ -5,7 +5,6 @@ use rorm_db::row::RowError;
 use rorm_db::sql::value::NullType;
 use rorm_db::Row;
 
-use crate::conditions::Value;
 use crate::fields::traits::simple::SimpleFieldEq;
 #[cfg(feature = "postgres-only")]
 use crate::fields::traits::simple::SimpleFieldILike;
@@ -20,6 +19,7 @@ use crate::fields::utils::get_names::no_columns_names;
 use crate::impl_FieldMin_FieldMax;
 use crate::impl_FieldSum_FieldAvg;
 use crate::impl_FieldType;
+use crate::value::Value;
 
 impl_FieldType!(bool, Bool);
 impl SimpleFieldEq for bool {}

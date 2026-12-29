@@ -1,3 +1,5 @@
+//! SQL expressions
+
 use rorm_db::sql::expr::ExprBinary;
 use rorm_db::sql::expr::ExprLeaf;
 use rorm_db::sql::expr::ExprNary;
@@ -7,8 +9,6 @@ use rorm_db::sql::expr::NaryOperator;
 use rorm_db::sql::expr::TernaryOperator;
 use rorm_db::sql::expr::UnaryOperator;
 
-use crate::conditions::BinaryOperator;
-use crate::conditions::Value;
 use crate::fields::proxy::FieldProxy;
 use crate::fields::proxy::FieldProxyImpl;
 use crate::fields::utils::column_name::ColumnName;
@@ -16,6 +16,8 @@ use crate::internal::field::Field;
 use crate::internal::query_context::QueryContext;
 use crate::internal::relation_path::Path;
 use crate::internal::relation_path::PathId;
+use crate::value::BinaryOperator;
+use crate::value::Value;
 
 mod sql {
     pub use rorm_db::sql::expr::ColumnOrValue;

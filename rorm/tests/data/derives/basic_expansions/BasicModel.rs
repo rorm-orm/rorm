@@ -138,10 +138,10 @@ impl ::rorm::model::Patch for BasicModel {
                 }),
             );
     }
-    fn push_references<'a>(&'a self, values: &mut Vec<::rorm::conditions::Value<'a>>) {
+    fn push_references<'a>(&'a self, values: &mut Vec<::rorm::value::Value<'a>>) {
         values.extend(::rorm::fields::traits::FieldType::as_values(&self.id));
     }
-    fn push_values(self, values: &mut Vec<::rorm::conditions::Value>) {
+    fn push_values(self, values: &mut Vec<::rorm::value::Value>) {
         values.extend(::rorm::fields::traits::FieldType::into_values(self.id));
     }
 }

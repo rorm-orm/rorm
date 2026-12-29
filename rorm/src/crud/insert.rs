@@ -6,7 +6,6 @@ use rorm_db::database;
 use rorm_db::error::Error;
 use rorm_db::executor::Executor;
 
-use crate::conditions::Value;
 use crate::crud::decoder::Decoder;
 use crate::crud::selector::Selector;
 use crate::fields::proxy;
@@ -17,6 +16,7 @@ use crate::internal::patch::PatchCow;
 use crate::internal::query_context::QueryContext;
 use crate::model::Model;
 use crate::model::Patch;
+use crate::value::Value;
 
 /// Create an INSERT query.
 ///
