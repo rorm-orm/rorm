@@ -1,6 +1,7 @@
 //! A column's name
 
 use std::fmt;
+use std::num::NonZeroU8;
 use std::ops::Deref;
 
 /// A column's name
@@ -90,25 +91,25 @@ impl PartialEq<str> for ColumnName {
 /// - must have a valid utf8 boundary at len.
 #[derive(Copy, Clone)]
 struct ConstString<const MAX_LEN: usize> {
-    len: u8,
+    len_plus_one: NonZeroU8,
     bytes: [u8; MAX_LEN],
 }
 
 impl<const MAX_LEN: usize> ConstString<MAX_LEN> {
     /// Creates a new empty `ConstString`.
     pub const fn new() -> Self {
-        if MAX_LEN > u8::MAX as usize {
-            panic!("ConstString only supports a MAX_LENGTH of at most 255");
+        if MAX_LEN > (u8::MAX - 1) as usize {
+            panic!("ConstString only supports a MAX_LENGTH of at most 254");
         }
         Self {
-            len: 0,
+            len_plus_one: NonZeroU8::MIN,
             bytes: [0; MAX_LEN],
         }
     }
 
     /// Returns the string's length
     pub const fn len(&self) -> usize {
-        self.len as usize
+        (self.len_plus_one.get() - 1) as usize
     }
 
     /// Extracts a string slice containing the entire `ConstString`.
@@ -148,8 +149,27 @@ impl<const MAX_LEN: usize> ConstString<MAX_LEN> {
             }
 
             self.bytes[self.len()] = *byte;
-            self.len += 1;
+            self.len_plus_one = self.len_plus_one.saturating_add(1);
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ColumnName;
+    use super::ConstString;
+
+    #[test]
+    fn const_string_size() {
+        assert_eq!(size_of::<ConstString<1>>(), 2);
+        assert_eq!(size_of::<ConstString<63>>(), 64);
+        assert_eq!(size_of::<ColumnName>(), 64);
+        assert_eq!(size_of::<ConstString<254>>(), 255);
+
+        assert_eq!(size_of::<Option<ConstString<1>>>(), 2);
+        assert_eq!(size_of::<Option<ConstString<63>>>(), 64);
+        assert_eq!(size_of::<Option<ColumnName>>(), 64);
+        assert_eq!(size_of::<Option<ConstString<254>>>(), 255);
     }
 }
