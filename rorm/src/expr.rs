@@ -133,17 +133,17 @@ impl<'a> Expr<'a> {
 
     pub(crate) fn assume_prepared(mut self) -> sql::Expr<'a> {
         debug_assert!({
-            let mut any_unprepared = false;
+            let mut all_prepared = true;
             self.visit_leaves(|column_or_value| {
                 if let ColumnOrValue::Column(ExprColumn {
                     alias: ExprColumnTable::Unprepared(_),
                     ..
                 }) = column_or_value
                 {
-                    any_unprepared = true;
+                    all_prepared = false;
                 }
             });
-            any_unprepared
+            all_prepared
         });
 
         self.sql

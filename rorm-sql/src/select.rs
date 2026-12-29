@@ -113,9 +113,9 @@ impl<Leaf: ExprLeaf> Select<Leaf> {
 
 impl<Leaf: ExprLeaf> BuildSql for Select<Leaf> {
     fn push_to<'a>(&'a self, builder: &mut SqlBuilder<'a>) {
-        builder.push_str("SELECT");
+        builder.push_str("SELECT ");
         if self.distinct {
-            builder.push_str(" DISTINCT");
+            builder.push_str("DISTINCT ");
         }
 
         for (idx, column) in self.exprs.iter().enumerate() {

@@ -242,8 +242,8 @@ fn delete_mixed_own_and_joined_condition() {
                 ),
             ))
         },
-        r#"DELETE FROM "post" USING "user" AS b, "thread" AS c, "user" AS d WHERE (("b".id = "post".editor) AND ("c".id = "post".thread) AND ("d".id = "c".author) AND ((("post".title = $1) AND (("b".name = $2) OR ("d".name = $3)))));"#,
-        r#"DELETE FROM "post" WHERE EXISTS (SELECT 1 FROM "user" AS b, "thread" AS c, "user" AS d WHERE (("b".id = "post".editor) AND ("c".id = "post".thread) AND ("d".id = "c".author) AND ((("post".title = ?) AND (("b".name = ?) OR ("d".name = ?))))));"#,
+        r#"DELETE FROM "post" USING "thread" AS b, "user" AS c, "user" AS d WHERE (("b".id = "post".thread) AND ("c".id = "b".author) AND ("d".id = "post".editor) AND ((("post".title = $1) AND (("d".name = $2) OR ("c".name = $3)))));"#,
+        r#"DELETE FROM "post" WHERE EXISTS (SELECT 1 FROM "thread" AS b, "user" AS c, "user" AS d WHERE (("b".id = "post".thread) AND ("c".id = "b".author) AND ("d".id = "post".editor) AND ((("post".title = ?) AND (("d".name = ?) OR ("c".name = ?))))));"#,
     );
 }
 
@@ -251,8 +251,8 @@ fn delete_mixed_own_and_joined_condition() {
 fn delete_without_joins_is_unchanged() {
     assert_sql(
         |db| rorm::delete(db, Post).condition(Post.id.equals(1)),
-        r#"DELETE FROM "post" WHERE ("post".id = $1) ;"#,
-        r#"DELETE FROM "post" WHERE ("post".id = ?) ;"#,
+        r#"DELETE FROM "post" WHERE ("post".id = $1);"#,
+        r#"DELETE FROM "post" WHERE ("post".id = ?);"#,
     );
     assert_sql(
         |db| rorm::delete(db, Post).all(),
@@ -367,6 +367,7 @@ fn update_bind_parameters_in_text_order() {
 /// Asserts the SQL `query` hands to the executor for each dialect
 ///
 /// The SQLite variant is only checked, if the SQLite driver is enabled.
+#[track_caller]
 fn assert_sql<F: Future>(query: impl Fn(MockDb) -> F, postgres: &str, sqlite: &str) {
     custom_panic_hook();
 

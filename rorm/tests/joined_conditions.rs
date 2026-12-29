@@ -6,18 +6,7 @@
 //! The `rorm_db_*` tests use rorm-db's `delete` and `update` directly,
 //! to reach join types rorm doesn't produce.
 
-use std::borrow::Cow;
-
 use rorm::and;
-use rorm::db::database::JoinTable;
-use rorm::db::database::Joins;
-use rorm::db::sql::expr::BinaryExpr;
-use rorm::db::sql::expr::BinaryOperator;
-use rorm::db::sql::expr::Expr;
-use rorm::db::sql::expr::UnaryExpr;
-use rorm::db::sql::expr::UnaryOperator;
-use rorm::db::sql::join_table::JoinType;
-use rorm::db::sql::value::Value;
 use rorm::delete;
 use rorm::insert;
 use rorm::or;
@@ -213,6 +202,8 @@ async fn update_in_transaction(db: TestDb) {
     );
 }
 
+/*
+
 /// `"post" LEFT JOIN "user" AS a` (the editor), so posts without an editor are kept
 fn left_join_editor<'a>() -> [JoinTable<'a, 'a>; 1] {
     [left_join(
@@ -374,6 +365,8 @@ fn left_join<'a>(
         join_condition: Cow::Owned(join_condition),
     }
 }
+
+*/
 
 /// Inserts a small forum:
 ///

@@ -282,12 +282,12 @@ impl<'v> QueryContext<'v> {
     ///     let mut ctx = ctx.with_base_path::<(__Comment_user, Comment)>();
     ///     User.group.name.select(&mut *ctx);
     /// }
-    /// use rorm::db::database::ColumnSelector;
+    /// use rorm::db::sql::select_column::SelectExpr;
     ///
     /// let selects = ctx.get_selects();
-    /// let ColumnSelector::Column(first) = selects[0] else { unreachable!() };
-    /// let ColumnSelector::Column(second) = selects[1] else { unreachable!() };
-    /// assert_eq!(first.table_name, second.table_name);
+    /// let SelectExpr::Column(first) = &selects[0] else { unreachable!() };
+    /// let SelectExpr::Column(second) = &selects[1] else { unreachable!() };
+    /// assert_eq!(&first.table_name, &second.table_name);
     /// ```
     pub fn with_base_path<'ctx, P: Path>(&'ctx mut self) -> WithBasePath<'ctx, 'v> {
         let new_base_path = P::add_to_context(self);
