@@ -45,6 +45,10 @@ impl<'a> Expr<'a> {
         self.unary(UnaryOperator::IsNotNull)
     }
 
+    pub fn not(self) -> Self {
+        self.unary(UnaryOperator::Not)
+    }
+
     pub fn equals(self, other: Self) -> Self {
         self.binary(BinaryOperator::Equals, other)
     }

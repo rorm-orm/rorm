@@ -26,7 +26,9 @@ pub trait FieldEq<'rhs, Rhs, Any = ()>: FieldType {
     fn field_equals<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>;
 
     /// Compare the field to another value using `!=`
-    fn field_not_equals<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>;
+    fn field_not_equals<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs> {
+        Self::field_equals(field, value).not()
+    }
 }
 
 /// Trait for field types that form an order.
@@ -54,7 +56,9 @@ pub trait FieldLike<'rhs, Rhs, Any = ()>: FieldType {
     fn field_like<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>;
 
     /// Compare the field to another value using `NOT LIKE`
-    fn field_not_like<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>;
+    fn field_not_like<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs> {
+        Self::field_like(field, value).not()
+    }
 }
 
 /// Trait for field types to implement sql's `REGEXP` comparison.
@@ -65,7 +69,9 @@ pub trait FieldRegexp<'rhs, Rhs, Any = ()>: FieldType {
     fn field_regexp<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>;
 
     /// Compare the field to another value using `NOT REGEXP`
-    fn field_not_regexp<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>;
+    fn field_not_regexp<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs> {
+        Self::field_regexp(field, value).not()
+    }
 }
 
 /// Trait for field types to implement sql's `IN` comparison.
@@ -76,7 +82,9 @@ pub trait FieldIn<'rhs, Rhs, Any = ()>: FieldType {
     fn field_in<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>;
 
     /// Compare the field to another value using `NOT IN`
-    fn field_not_in<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>;
+    fn field_not_in<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs> {
+        Self::field_in(field, value).not()
+    }
 }
 
 /// Trait for field types to implement postgresql's `ILIKE` comparison.
@@ -88,7 +96,9 @@ pub trait FieldILike<'rhs, Rhs, Any = ()>: FieldType {
     fn field_ilike<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>;
 
     /// Compare the field to another value using `NOT LIKE`
-    fn field_not_ilike<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>;
+    fn field_not_ilike<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs> {
+        Self::field_ilike(field, value).not()
+    }
 }
 
 // TODO: null check, BETWEEN, IN
