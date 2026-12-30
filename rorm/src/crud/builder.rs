@@ -27,7 +27,7 @@ impl<'a> BuilderMarker for Expr<'a> {
     }
 }
 
-impl<'a> BuilderMarker for u64 {
+impl BuilderMarker for u64 {
     sealed!(impl);
 
     fn into_opt(self) -> Option<Self> {

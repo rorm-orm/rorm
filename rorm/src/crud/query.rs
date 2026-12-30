@@ -345,7 +345,7 @@ where
             limit,
             offset: self.offset.into_opt(),
             #[cfg(feature = "postgres-only")]
-            locking_clause,
+            locking_clause: self.locking_clause,
         };
 
         let mut builder = SqlBuilder::new(self.executor.dialect());

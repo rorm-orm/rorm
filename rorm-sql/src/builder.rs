@@ -63,13 +63,13 @@ impl<'v> SqlBuilder<'v> {
         match value {
             Value::Choice(c) => match self.dialect {
                 #[cfg(feature = "sqlite")]
-                DBImpl::SQLite => self.push_fmt(format_args!("{}", sqlite::fmt(&c))),
+                DBImpl::SQLite => self.push_fmt(format_args!("{}", sqlite::fmt(c))),
                 #[cfg(feature = "postgres")]
-                DBImpl::Postgres => self.push_fmt(format_args!("{}", postgres::fmt(&c))),
+                DBImpl::Postgres => self.push_fmt(format_args!("{}", postgres::fmt(c))),
             },
             Value::Null(NullType::Choice) => self.push_str("NULL"),
             _ => {
-                self.values.push(value.clone());
+                self.values.push(value);
                 match self.dialect {
                     #[cfg(feature = "sqlite")]
                     DBImpl::SQLite => self.push_str("?"),

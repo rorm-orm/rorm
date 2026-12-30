@@ -124,7 +124,7 @@ impl<'a, Leaf: ExprLeaf> JoinedTarget<'a, Leaf> {
                     .iter()
                     .any(|join| !matches!(join.join_type, JoinType::Join))
             })
-            .map(|joins| target_alias(&table_name, &joins.tables));
+            .map(|joins| target_alias(table_name, &joins.tables));
         Self {
             table_name,
             joins,

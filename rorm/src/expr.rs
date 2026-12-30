@@ -52,6 +52,7 @@ impl<'a> Expr<'a> {
     }
 
     /// `NOT {self}`
+    #[allow(clippy::should_implement_trait)]
     pub fn not(self) -> Self {
         self.unary(UnaryOperator::Not)
     }

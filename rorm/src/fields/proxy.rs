@@ -6,6 +6,8 @@ use std::mem::ManuallyDrop;
 #[cfg(feature = "postgres-only")]
 use ipnetwork::IpNetwork;
 use rorm_db::sql::aggregation::SelectAggregator;
+#[cfg(feature = "postgres-only")]
+use rorm_db::sql::expr::BinaryOperator;
 
 use crate::crud::selector::AggregatedColumn;
 use crate::crud::selector::PathedSelector;
@@ -276,10 +278,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
 #[cfg(feature = "postgres-only")]
 impl<I: FieldProxyImpl> FieldProxy<I> {
     /// Compare the field to another value using `ILIKE`
-    pub fn like_ignore_case<'rhs, Rhs: 'rhs, Any>(
-        self,
-        rhs: Rhs,
-    ) -> <FieldType!(I) as FieldILike<'rhs, Rhs, Any>>::IliCond<I>
+    pub fn like_ignore_case<'rhs, Rhs: 'rhs, Any>(self, rhs: Rhs) -> Expr<'rhs>
     where
         FieldType!(I): FieldILike<'rhs, Rhs, Any>,
     {
@@ -287,10 +286,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Compare the field to another value using `NOT ILIKE`
-    pub fn not_like_ignore_case<'rhs, Rhs: 'rhs, Any>(
-        self,
-        rhs: Rhs,
-    ) -> <FieldType!(I) as FieldILike<'rhs, Rhs, Any>>::NilCond<I>
+    pub fn not_like_ignore_case<'rhs, Rhs: 'rhs, Any>(self, rhs: Rhs) -> Expr<'rhs>
     where
         FieldType!(I): FieldILike<'rhs, Rhs, Any>,
     {
@@ -298,10 +294,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Uses `ILIKE` to check whether the field contains the string `rhs` while ignoring case
-    pub fn contains_ignore_case<'rhs, Any>(
-        self,
-        rhs: &str,
-    ) -> <FieldType!(I) as FieldILike<'rhs, String, Any>>::IliCond<I>
+    pub fn contains_ignore_case<'rhs, Any>(self, rhs: &str) -> Expr<'rhs>
     where
         FieldType!(I): FieldILike<'rhs, String, Any>,
     {
@@ -309,10 +302,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Uses `ILIKE` to check whether the field starts with the string `rhs` while ignoring case
-    pub fn starts_with_ignore_case<'rhs, Any>(
-        self,
-        rhs: &str,
-    ) -> <FieldType!(I) as FieldILike<'rhs, String, Any>>::IliCond<I>
+    pub fn starts_with_ignore_case<'rhs, Any>(self, rhs: &str) -> Expr<'rhs>
     where
         FieldType!(I): FieldILike<'rhs, String, Any>,
     {
@@ -320,10 +310,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Uses `ILIKE` to check whether the field ends with the string `rhs` while ignoring case
-    pub fn ends_with_ignore_case<'rhs, Any>(
-        self,
-        rhs: &str,
-    ) -> <FieldType!(I) as FieldILike<'rhs, String, Any>>::IliCond<I>
+    pub fn ends_with_ignore_case<'rhs, Any>(self, rhs: &str) -> Expr<'rhs>
     where
         FieldType!(I): FieldILike<'rhs, String, Any>,
     {
@@ -331,10 +318,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Uses `ILIKE` to check whether the field is equal to the string `rhs` while ignoring case
-    pub fn equals_ignore_case<'rhs, Any>(
-        self,
-        rhs: &str,
-    ) -> <FieldType!(I) as FieldILike<'rhs, String, Any>>::IliCond<I>
+    pub fn equals_ignore_case<'rhs, Any>(self, rhs: &str) -> Expr<'rhs>
     where
         FieldType!(I): FieldILike<'rhs, String, Any>,
     {
@@ -343,45 +327,45 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
 }
 
 #[cfg(feature = "postgres-only")]
-impl<'a, I> FieldProxy<I>
+impl<I> FieldProxy<I>
 where
     I: FieldProxyImpl,
     I::Field: Field<Type = IpNetwork>,
 {
     /// Compare the field to another value using postgresql's `<<`
-    pub fn net_contained_in(self, rhs: IpNetwork) -> Binary<Column<I>, Value<'a>> {
-        Binary {
-            operator: BinaryOperator::Contained,
-            fst_arg: self,
-            snd_arg: Value::IpNetwork(rhs),
-        }
+    pub fn net_contained_in(self, rhs: IpNetwork) -> Expr<'static> {
+        Expr::binary(
+            self.into(),
+            BinaryOperator::Contained,
+            Value::IpNetwork(rhs).into(),
+        )
     }
 
     /// Compare the field to another value using postgresql's `<<=`
-    pub fn net_contained_in_or_equals(self, rhs: IpNetwork) -> Binary<Column<I>, Value<'a>> {
-        Binary {
-            operator: BinaryOperator::ContainedOrEquals,
-            fst_arg: self,
-            snd_arg: Value::IpNetwork(rhs),
-        }
+    pub fn net_contained_in_or_equals(self, rhs: IpNetwork) -> Expr<'static> {
+        Expr::binary(
+            self.into(),
+            BinaryOperator::ContainedOrEquals,
+            Value::IpNetwork(rhs).into(),
+        )
     }
 
     /// Compare the field to another value using postgresql's `>>`
-    pub fn net_contains(self, rhs: IpNetwork) -> Binary<Column<I>, Value<'a>> {
-        Binary {
-            operator: BinaryOperator::Contains,
-            fst_arg: self,
-            snd_arg: Value::IpNetwork(rhs),
-        }
+    pub fn net_contains(self, rhs: IpNetwork) -> Expr<'static> {
+        Expr::binary(
+            self.into(),
+            BinaryOperator::Contains,
+            Value::IpNetwork(rhs).into(),
+        )
     }
 
     /// Compare the field to another value using postgresql's `>>=`
-    pub fn net_contains_or_equals(self, rhs: IpNetwork) -> Binary<Column<I>, Value<'a>> {
-        Binary {
-            operator: BinaryOperator::ContainsOrEquals,
-            fst_arg: self,
-            snd_arg: Value::IpNetwork(rhs),
-        }
+    pub fn net_contains_or_equals(self, rhs: IpNetwork) -> Expr<'static> {
+        Expr::binary(
+            self.into(),
+            BinaryOperator::ContainsOrEquals,
+            Value::IpNetwork(rhs).into(),
+        )
     }
 }
 

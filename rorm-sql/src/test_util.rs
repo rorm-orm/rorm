@@ -11,7 +11,7 @@ use crate::or;
 use crate::value::Value;
 
 /// `"<table_name>".<column_name>`
-pub(crate) fn column<'a>(
+pub(crate) fn column(
     table_name: &'static str,
     column_name: &'static str,
 ) -> Expr<ColumnOrValue<'static>> {
@@ -35,7 +35,7 @@ pub(crate) fn equals<Leaf>(lhs: Expr<Leaf>, rhs: Expr<Leaf>) -> Expr<Leaf> {
 }
 
 /// `LEFT JOIN "user" AS <alias> ON ("<alias>".id = "<table_name>".editor)`
-pub(crate) fn left_join_editor_as<'a>(
+pub(crate) fn left_join_editor_as(
     table_name: &'static str,
     alias: &'static str,
 ) -> Join<ColumnOrValue<'static>> {

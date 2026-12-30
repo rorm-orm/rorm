@@ -325,7 +325,7 @@ impl QueryContext<'_> {
             self.joins.push({
                 QueryContextJoin {
                     table_name: <<F as PathField>::ChildField as Field>::Model::TABLE,
-                    join_alias: path_id.clone(),
+                    join_alias: path_id,
                     join_condition: Expr::equals(
                         Expr::prepared_column(<F as PathField>::ChildField::NAME, &alias),
                         Expr::prepared_column(

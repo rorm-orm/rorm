@@ -131,16 +131,8 @@ where
     FF: SingleColumnField,
     FF::Type: FieldILike<'rhs, Rhs, Any> + FieldType<Columns = Array<1>>,
 {
-    type IliCond<I: FieldProxyImpl> = <FF::Type as FieldILike<'rhs, Rhs, Any>>::IliCond<I>;
-
-    fn field_ilike<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Self::IliCond<I> {
+    fn field_ilike<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> crate::expr::Expr<'rhs> {
         <FF::Type as FieldILike<'rhs, Rhs, Any>>::field_ilike(field, value)
-    }
-
-    type NilCond<I: FieldProxyImpl> = <FF::Type as FieldILike<'rhs, Rhs, Any>>::NilCond<I>;
-
-    fn field_not_ilike<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> Self::NilCond<I> {
-        <FF::Type as FieldILike<'rhs, Rhs, Any>>::field_not_ilike(field, value)
     }
 }
 
