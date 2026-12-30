@@ -29,11 +29,14 @@ use crate::fields::traits::FieldSum;
 use crate::fields::utils::column_name::ColumnName;
 use crate::internal::field::Field;
 use crate::internal::field::SingleColumnField;
+use crate::internal::hmr::annotations::Annotations;
+use crate::internal::hmr::Source;
 use crate::internal::relation_path::Path;
 use crate::internal::relation_path::PathField;
 use crate::sealed;
 #[cfg(feature = "postgres-only")]
 use crate::value::Value;
+use crate::FieldType;
 
 /// This unit struct acts as a proxy exposing a model's field (the field's declaration not its value)
 /// as a value to pass around and call methods on.
@@ -440,4 +443,50 @@ fn escape_like(string: &str) -> String {
         .replace('\\', r"\\")
         .replace('%', r"\%")
         .replace('_', r"\_")
+}
+
+/// Fakes a `FieldProxy`'s `Field`'s `Type`
+///
+/// This can be necessary for some implementation of comparison traits
+/// which want to forward to a different implementation.
+#[allow(clippy::type_complexity)]
+pub fn fake_type<T: FieldType, I: FieldProxyImpl>(
+    _proxy: FieldProxy<I>,
+) -> FieldProxy<(FakeField<T, I::Field>, I::Path)> {
+    new()
+}
+
+/// Fakes a `Field`'s `Type`
+///
+/// # Generics
+/// - `F`: original field to mimic
+/// - `T`: fake type to use for the field
+pub struct FakeField<T, F> {
+    new_type: PhantomData<T>,
+    original_field: PhantomData<F>,
+}
+impl<T, F> Copy for FakeField<T, F> {}
+impl<T, F> Clone for FakeField<T, F> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl<T, F> Field for FakeField<T, F>
+where
+    T: FieldType,
+    F: Field,
+{
+    type Type = T;
+    type Model = F::Model;
+    const INDEX: usize = F::INDEX;
+    const NAME: ColumnName = F::NAME;
+    const EXPLICIT_ANNOTATIONS: Annotations = F::EXPLICIT_ANNOTATIONS;
+    const SOURCE: Source = F::SOURCE;
+
+    fn new() -> Self {
+        Self {
+            new_type: PhantomData,
+            original_field: PhantomData,
+        }
+    }
 }

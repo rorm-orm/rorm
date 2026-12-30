@@ -34,6 +34,7 @@ pub struct Select<ExprLeaf> {
     /// Skips the first `n` rows
     pub offset: Option<u64>,
 
+    /// If and how to lock the selected rows
     #[cfg(feature = "postgres-only")]
     pub locking_clause: Option<LockingClause>,
 }

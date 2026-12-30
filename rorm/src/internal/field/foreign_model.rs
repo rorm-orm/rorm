@@ -7,6 +7,8 @@ use rorm_db::sql::value::NullType;
 use rorm_db::Row;
 
 use crate::const_fn;
+#[cfg(feature = "postgres-only")]
+use crate::fields::proxy;
 use crate::fields::traits::simple::SimpleFieldEq;
 use crate::fields::traits::simple::SimpleFieldIn;
 use crate::fields::traits::simple::SimpleFieldLike;
@@ -131,8 +133,11 @@ where
     FF: SingleColumnField,
     FF::Type: FieldILike<'rhs, Rhs, Any> + FieldType<Columns = Array<1>>,
 {
-    fn field_ilike<I: FieldProxyImpl>(field: FieldProxy<I>, value: Rhs) -> crate::expr::Expr<'rhs> {
-        <FF::Type as FieldILike<'rhs, Rhs, Any>>::field_ilike(field, value)
+    fn field_ilike<I>(field: FieldProxy<I>, value: Rhs) -> crate::expr::Expr<'rhs>
+    where
+        I: FieldProxyImpl<Field: Field<Type = Self>>,
+    {
+        <FF::Type as FieldILike<'rhs, Rhs, Any>>::field_ilike(proxy::fake_type(field), value)
     }
 }
 
