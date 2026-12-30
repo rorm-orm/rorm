@@ -57,7 +57,7 @@ const _: () = {
     where
         Self: ::rorm::fields::traits::FieldType,
         __Field: ::rorm::internal::field::Field<Type = Self>,
-        __Path: ::rorm::internal::relation_path::Path<Current = __Field::Model>,
+        __Path: ::rorm::internal::relation_path::Path,
     {
         type Target = __BasicFieldType_Fields_Struct<__Field, __Path>;
     }

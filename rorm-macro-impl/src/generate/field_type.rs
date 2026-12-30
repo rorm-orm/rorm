@@ -93,7 +93,7 @@ pub fn generate_field_type(field_type: &AnalyzedFieldType, config: &MacroConfig)
         where
             Self: #rorm_path::fields::traits::FieldType,
             __Field: #rorm_path::internal::field::Field<Type = Self>,
-            __Path: #rorm_path::internal::relation_path::Path<Current = __Field::Model>,
+            __Path: #rorm_path::internal::relation_path::Path,
         {
             type Target = #fields_struct_ident<__Field, __Path>;
         }

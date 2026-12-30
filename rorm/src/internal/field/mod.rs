@@ -205,7 +205,7 @@ pub trait ContainerFieldType<F, P>
 where
     Self: FieldType,
     F: Field<Type = Self>,
-    P: Path<Current = F::Model>,
+    P: Path,
 {
     /// Struct of contained fields
     type Target: ConstRef;
@@ -215,7 +215,7 @@ impl<I, F, P> std::ops::Deref for FieldProxy<I>
 where
     I: FieldProxyImpl<Field = F, Path = P>,
     F: Field<Type: ContainerFieldType<F, P>>,
-    P: Path<Current = F::Model>,
+    P: Path,
 {
     type Target = <F::Type as ContainerFieldType<F, P>>::Target;
 
