@@ -178,6 +178,20 @@ pub enum Annotation {
     ForeignKey(ForeignKey),
 }
 
+/// A column's default value which is any non object / array json value
+#[derive(Serialize, Deserialize, Debug, Clone, Hash, PartialEq, Eq)]
+#[serde(untagged)]
+pub enum DefaultValue {
+    /// Use hexadecimal to represent binary data
+    String(String),
+    /// i64 is used as it can represent any integer defined in DbType
+    Integer(i64),
+    /// Ordered float is used as f64 does not Eq and Order which are needed for Hash
+    Float(OrderedFloat<f64>),
+    /// Just a bool. Nothing interesting here.
+    Boolean(bool),
+}
+
 /// Represents a foreign key
 #[derive(Serialize, Deserialize, Debug, Clone, Hash, PartialEq, Eq, Default)]
 #[serde(rename_all = "PascalCase")]
@@ -469,18 +483,4 @@ mod test_indexes {
         };
         assert_eq!(named.sql_name("user"), "user_full_name_idx");
     }
-}
-
-/// A column's default value which is any non object / array json value
-#[derive(Serialize, Deserialize, Debug, Clone, Hash, PartialEq, Eq)]
-#[serde(untagged)]
-pub enum DefaultValue {
-    /// Use hexadecimal to represent binary data
-    String(String),
-    /// i64 is used as it can represent any integer defined in DbType
-    Integer(i64),
-    /// Ordered float is used as f64 does not Eq and Order which are needed for Hash
-    Float(OrderedFloat<f64>),
-    /// Just a bool. Nothing interesting here.
-    Boolean(bool),
 }
