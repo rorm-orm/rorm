@@ -47,21 +47,18 @@ pub async fn apply_migration(
             })?;
     }
 
-    let query = Insert {
+    tx.fetch_nothing(&Insert {
         table: last_migration_table_name.to_string(),
         columns: vec!["migration_id".to_string()],
         row_values: vec![vec![Value::I32(migration.id as i32)]],
         on_conflict: OnConflict::ROLLBACK,
         returning: None,
-    };
-    let (query_string, bind_params) = query.build(tx.dialect());
-
-    tx.fetch_nothing(query_string, bind_params)
-        .await
-        .map_err(|error| ApplyMigrationError {
-            error,
-            location: ApplyMigrationErrorLocation::UpdateLastMigration,
-        })?;
+    })
+    .await
+    .map_err(|error| ApplyMigrationError {
+        error,
+        location: ApplyMigrationErrorLocation::UpdateLastMigration,
+    })?;
 
     tx.commit_if_owned()
         .await
@@ -134,8 +131,8 @@ pub async fn apply_operation(
 
             let statements = create_table.build()?;
 
-            for (query_string, query_bind_params) in statements {
-                tx.fetch_nothing(query_string, query_bind_params).await?;
+            for query in statements {
+                tx.fetch_nothing(query).await?;
             }
         }
         Operation::RenameModel { old, new } => {
@@ -148,14 +145,14 @@ pub async fn apply_operation(
                 )
                 .build()?;
 
-            for (query_string, query_bind_params) in statements {
-                tx.fetch_nothing(query_string, query_bind_params).await?;
+            for query in statements {
+                tx.fetch_nothing(query).await?;
             }
         }
         Operation::DeleteModel { name } => {
             let query_string = db_impl.drop_table(name.as_str()).build();
 
-            tx.fetch_nothing(query_string, Vec::new()).await?;
+            tx.fetch_nothing(query_string).await?;
         }
         Operation::CreateField { model, field } => {
             let statements = db_impl
@@ -172,8 +169,8 @@ pub async fn apply_operation(
                 )
                 .build()?;
 
-            for (query_string, query_bind_params) in statements {
-                tx.fetch_nothing(query_string, query_bind_params).await?;
+            for query in statements {
+                tx.fetch_nothing(query).await?;
             }
         }
         Operation::RenameField {
@@ -191,8 +188,8 @@ pub async fn apply_operation(
                 )
                 .build()?;
 
-            for (query_string, query_bind_params) in statements {
-                tx.fetch_nothing(query_string, query_bind_params).await?;
+            for query in statements {
+                tx.fetch_nothing(query).await?;
             }
         }
         Operation::SetFieldType {
@@ -236,8 +233,8 @@ pub async fn apply_operation(
                 )
                 .build()?;
 
-            for (query_string, query_bind_params) in statements {
-                tx.fetch_nothing(query_string, query_bind_params).await?;
+            for query in statements {
+                tx.fetch_nothing(query).await?;
             }
         }
         Operation::CreateIndex { model, index } => {
@@ -248,21 +245,21 @@ pub async fn apply_operation(
                 create_index = create_index.add_column(column.as_str());
             }
 
-            tx.fetch_nothing(create_index.build()?, Vec::new()).await?;
+            tx.fetch_nothing(create_index.build()?).await?;
         }
         Operation::DeleteIndex { model, index } => {
             let query_string = db_impl.drop_index(index.sql_name(model).as_str()).build();
 
-            tx.fetch_nothing(query_string, Vec::new()).await?;
+            tx.fetch_nothing(query_string).await?;
         }
         #[allow(unused_variables)]
         Operation::RawSQL {
             postgres, sqlite, ..
         } => match db_impl {
             #[cfg(feature = "sqlite")]
-            DBImpl::SQLite => tx.fetch_nothing(sqlite.clone(), Vec::new()).await?,
+            DBImpl::SQLite => tx.fetch_nothing(sqlite.clone()).await?,
             #[cfg(feature = "postgres")]
-            DBImpl::Postgres => tx.fetch_nothing(postgres.clone(), Vec::new()).await?,
+            DBImpl::Postgres => tx.fetch_nothing(postgres.clone()).await?,
         },
     }
 
@@ -285,8 +282,8 @@ async fn alter_column(
         .alter_table(model, AlterTableOperation::AlterColumn { name, operation })
         .build()?;
 
-    for (query_string, query_bind_params) in statements {
-        tx.fetch_nothing(query_string, query_bind_params).await?;
+    for query in statements {
+        tx.fetch_nothing(query).await?;
     }
 
     Ok(())

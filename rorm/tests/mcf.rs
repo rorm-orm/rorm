@@ -237,13 +237,13 @@ async fn decode_mixed_null_opt_mcf(db: TestDb) {
     let db = db.prepare(()).await;
 
     let row = db
-        .fetch_one("SELECT NULL, NULL, NULL;".to_owned(), Vec::new())
+        .fetch_one("SELECT NULL, NULL, NULL;".to_owned())
         .await
         .unwrap();
     assert_eq!(<Option<BasicMcf>>::decode(&row, 0).map_err(e), Ok(None));
 
     let row = db
-        .fetch_one("SELECT 1337, 'hello world', NULL;".to_owned(), Vec::new())
+        .fetch_one("SELECT 1337, 'hello world', NULL;".to_owned())
         .await
         .unwrap();
     assert_eq!(
@@ -256,7 +256,7 @@ async fn decode_mixed_null_opt_mcf(db: TestDb) {
     );
 
     let row = db
-        .fetch_one("SELECT 1337, NULL, NULL;".to_owned(), Vec::new())
+        .fetch_one("SELECT 1337, NULL, NULL;".to_owned())
         .await
         .unwrap();
     assert_eq!(
@@ -265,7 +265,7 @@ async fn decode_mixed_null_opt_mcf(db: TestDb) {
     );
 
     let row = db
-        .fetch_one("SELECT NULL, 'hello world', NULL;".to_owned(), Vec::new())
+        .fetch_one("SELECT NULL, 'hello world', NULL;".to_owned())
         .await
         .unwrap();
     assert_eq!(

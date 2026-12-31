@@ -11,8 +11,6 @@ use rorm_db::error::Error;
 use rorm_db::executor::Executor;
 use rorm_db::executor::FetchGeneric;
 use rorm_db::executor::FetchStream;
-use rorm_db::sql::builder::BuildSql;
-use rorm_db::sql::builder::SqlBuilder;
 #[cfg(feature = "postgres-only")]
 use rorm_db::sql::select::LockAcquire;
 #[cfg(feature = "postgres-only")]
@@ -348,11 +346,7 @@ where
             locking_clause: self.locking_clause,
         };
 
-        let mut builder = SqlBuilder::new(self.executor.dialect());
-        ast.push_to(&mut builder);
-        let (string, params) = builder.finish();
-
-        (self.executor.fetch_generic(string, params), decoder)
+        (self.executor.fetch_generic(&ast), decoder)
     }
 }
 

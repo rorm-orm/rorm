@@ -13,6 +13,7 @@ use std::task::Waker;
 use futures_core::future::BoxFuture;
 use rorm::fields::types::ForeignModel;
 use rorm_db::executor::DynamicExecutor;
+use rorm_db::executor::Executable;
 use rorm_db::executor::FetchGeneric;
 use rorm_db::sql::value::Value;
 use rorm_db::sql::DBImpl;
@@ -439,7 +440,8 @@ struct Sql {
     values: Vec<String>,
 }
 impl<'a> Executor<'a> for MockDb {
-    fn fetch_generic(self, query: String, values: Vec<Value<'_>>) -> FetchGeneric<'a> {
+    fn fetch_generic<'val>(self, query: impl Executable<'val>) -> FetchGeneric<'a> {
+        let (query, values) = query.into_sql_and_params(self.dialect());
         let values = values.iter().map(|value| format!("{value:?}")).collect();
         panic::panic_any(Sql { query, values })
     }

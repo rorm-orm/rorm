@@ -1,11 +1,11 @@
 use std::future::ready;
 
-use rorm_sql::value::Value;
 use rorm_sql::DBImpl;
 use sqlx::AssertSqlSafe;
 use sqlx::SqlSafeStr;
 
 use crate::executor::DynamicExecutor;
+use crate::executor::Executable;
 use crate::executor::Executor;
 use crate::executor::FetchGeneric;
 use crate::futures_util::BoxFuture;
@@ -18,7 +18,8 @@ use crate::Database;
 use crate::Error;
 
 impl<'exe> Executor<'exe> for &'exe mut Transaction {
-    fn fetch_generic(self, query: String, values: Vec<Value<'_>>) -> FetchGeneric<'exe> {
+    fn fetch_generic<'val>(self, query: impl Executable<'val>) -> FetchGeneric<'exe> {
+        let (query, values) = query.into_sql_and_params(self.dialect());
         let mut query = self.sqlx.query(AssertSqlSafe(query).into_sql_str());
         for value in values {
             bind_param(&mut query, value);
@@ -40,7 +41,8 @@ impl<'exe> Executor<'exe> for &'exe mut Transaction {
 }
 
 impl<'exe> Executor<'exe> for &'exe Database {
-    fn fetch_generic(self, query: String, values: Vec<Value<'_>>) -> FetchGeneric<'exe> {
+    fn fetch_generic<'val>(self, query: impl Executable<'val>) -> FetchGeneric<'exe> {
+        let (query, values) = query.into_sql_and_params(self.dialect());
         let mut query = self.0.query(AssertSqlSafe(query).into_sql_str());
         for value in values {
             bind_param(&mut query, value);

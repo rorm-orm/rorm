@@ -7,6 +7,11 @@ use std::task::Context;
 use std::task::Poll;
 
 use futures_core::Stream;
+use rorm_sql::delete::Delete;
+use rorm_sql::expr::ExprLeaf;
+use rorm_sql::insert::Insert;
+use rorm_sql::select::Select;
+use rorm_sql::update::Update;
 use rorm_sql::value::Value;
 use rorm_sql::DBImpl;
 
@@ -25,6 +30,7 @@ use crate::Row;
 /// This trait is implemented by the database connection itself as well as transactions.
 ///
 /// # Usage
+/// - `impl Executable` is a string, a tuple of string and `Vec<Value>` or a borrowed `rorm-sql` type.
 /// - Use the most fitting `fetch_*`
 /// - [`fetch_generic`](Executor::fetch_generic) if you write a library and want to leave the choice to your caller
 /// - `Fetch...` are nameable futures / streams returned by the associated methods
@@ -40,43 +46,43 @@ use crate::Row;
 /// which were combined into the [`DynamicExecutor`] enum.
 pub trait Executor<'exe>: Sized {
     /// Executes a raw SQL query **without returning anything**
-    fn fetch_nothing(self, query: String, values: Vec<Value<'_>>) -> FetchNothing<'exe> {
-        self.fetch_generic(query, values).into()
+    fn fetch_nothing<'val>(self, query: impl Executable<'val>) -> FetchNothing<'exe> {
+        self.fetch_generic(query).into()
     }
 
     /// Executes a raw SQL query **and returns the number of rows affected**
     #[doc(alias = "execute")]
-    fn fetch_affected_rows(self, query: String, values: Vec<Value<'_>>) -> FetchAffectedRows<'exe> {
-        self.fetch_generic(query, values).into()
+    fn fetch_affected_rows<'val>(self, query: impl Executable<'val>) -> FetchAffectedRows<'exe> {
+        self.fetch_generic(query).into()
     }
 
     /// Executes a raw SQL query **and returns at most one row**
     ///
     /// Additional rows produced by the query will be discarded.
-    fn fetch_optional(self, query: String, values: Vec<Value<'_>>) -> FetchOptional<'exe> {
-        self.fetch_generic(query, values).into()
+    fn fetch_optional<'val>(self, query: impl Executable<'val>) -> FetchOptional<'exe> {
+        self.fetch_generic(query).into()
     }
 
     /// Executes a raw SQL query **and returns exactly one row**
     ///
     /// Additional rows produced by the query will be discarded.
-    fn fetch_one(self, query: String, values: Vec<Value<'_>>) -> FetchOne<'exe> {
-        self.fetch_generic(query, values).into()
+    fn fetch_one<'val>(self, query: impl Executable<'val>) -> FetchOne<'exe> {
+        self.fetch_generic(query).into()
     }
 
     /// Executes a raw SQL query **and returns all rows in a vec**
-    fn fetch_all(self, query: String, values: Vec<Value<'_>>) -> FetchAll<'exe> {
-        self.fetch_generic(query, values).into()
+    fn fetch_all<'val>(self, query: impl Executable<'val>) -> FetchAll<'exe> {
+        self.fetch_generic(query).into()
     }
 
     /// Executes a raw SQL query **and returns all rows in a stream**
-    fn fetch_stream(self, query: String, values: Vec<Value<'_>>) -> FetchStream<'exe> {
-        self.fetch_generic(query, values).into()
+    fn fetch_stream<'val>(self, query: impl Executable<'val>) -> FetchStream<'exe> {
+        self.fetch_generic(query).into()
     }
 
     /// Executes a raw SQL query **and returns TODO**
-    fn fetch_raw(self, query: String, values: Vec<Value<'_>>) -> FetchRaw<'exe> {
-        self.fetch_generic(query, values).into()
+    fn fetch_raw<'val>(self, query: impl Executable<'val>) -> FetchRaw<'exe> {
+        self.fetch_generic(query).into()
     }
 
     /// Prepares to execute a raw SQL query without specifying what the query should return
@@ -116,7 +122,7 @@ pub trait Executor<'exe>: Sized {
     ///     Ok(())
     /// }
     /// ```
-    fn fetch_generic(self, query: String, values: Vec<Value<'_>>) -> FetchGeneric<'exe>;
+    fn fetch_generic<'val>(self, query: impl Executable<'val>) -> FetchGeneric<'exe>;
 
     /// Get the executor's sql dialect.
     fn dialect(&self) -> DBImpl;
@@ -133,6 +139,67 @@ pub trait Executor<'exe>: Sized {
     /// This method solves this by producing a type which is either an owned or borrowed Transaction
     /// depending on the [`Executor`] it is called on.
     fn ensure_transaction(self) -> BoxFuture<'exe, Result<MaybeOwnedTransaction<'exe>, Error>>;
+}
+
+/// Can be converted into an SQL string for an [`Executor`] to execute
+///
+/// # Implementors
+///
+/// ## `rorm-sql`
+/// - [`Insert`]
+/// - [`Select`]
+/// - [`Update`]
+/// - [`Delete`]
+///
+/// ## Raw Sql
+/// - `&str`
+/// - `(&str, Vec<Value>)`
+/// - `String`
+/// - `(String, Vec<Value>)`
+pub trait Executable<'a> {
+    /// Returns an SQL string and bind parameters
+    fn into_sql_and_params(self, dialect: DBImpl) -> (String, Vec<Value<'a>>);
+}
+
+impl<'a> Executable<'a> for &str {
+    fn into_sql_and_params(self, _dialect: DBImpl) -> (String, Vec<Value<'a>>) {
+        (self.to_string(), Vec::new())
+    }
+}
+impl<'a> Executable<'a> for (&str, Vec<Value<'a>>) {
+    fn into_sql_and_params(self, _dialect: DBImpl) -> (String, Vec<Value<'a>>) {
+        (self.0.to_string(), self.1)
+    }
+}
+impl<'a> Executable<'a> for String {
+    fn into_sql_and_params(self, _dialect: DBImpl) -> (String, Vec<Value<'a>>) {
+        (self, Vec::new())
+    }
+}
+impl<'a> Executable<'a> for (String, Vec<Value<'a>>) {
+    fn into_sql_and_params(self, _dialect: DBImpl) -> (String, Vec<Value<'a>>) {
+        self
+    }
+}
+impl<'a> Executable<'a> for &'a Insert<'a> {
+    fn into_sql_and_params(self, dialect: DBImpl) -> (String, Vec<Value<'a>>) {
+        self.build(dialect)
+    }
+}
+impl<'a, Leaf: ExprLeaf> Executable<'a> for &'a Select<Leaf> {
+    fn into_sql_and_params(self, dialect: DBImpl) -> (String, Vec<Value<'a>>) {
+        self.build(dialect)
+    }
+}
+impl<'a, Leaf: ExprLeaf> Executable<'a> for &'a Update<'a, Leaf> {
+    fn into_sql_and_params(self, dialect: DBImpl) -> (String, Vec<Value<'a>>) {
+        self.build(dialect)
+    }
+}
+impl<'a, Leaf: ExprLeaf> Executable<'a> for &'a Delete<Leaf> {
+    fn into_sql_and_params(self, dialect: DBImpl) -> (String, Vec<Value<'a>>) {
+        self.build(dialect)
+    }
 }
 
 /// A query which doesn't know yet what it should return.
@@ -416,10 +483,10 @@ pub enum DynamicExecutor<'exe> {
 }
 
 impl<'exe> Executor<'exe> for DynamicExecutor<'exe> {
-    fn fetch_generic(self, query: String, values: Vec<Value<'_>>) -> FetchGeneric<'exe> {
+    fn fetch_generic<'val>(self, query: impl Executable<'val>) -> FetchGeneric<'exe> {
         match self {
-            DynamicExecutor::Database(db) => db.fetch_generic(query, values),
-            DynamicExecutor::Transaction(tr) => tr.fetch_generic(query, values),
+            DynamicExecutor::Database(db) => db.fetch_generic(query),
+            DynamicExecutor::Transaction(tr) => tr.fetch_generic(query),
         }
     }
 

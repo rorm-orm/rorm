@@ -4,8 +4,6 @@ use std::marker::PhantomData;
 
 use rorm_db::error::Error;
 use rorm_db::executor::Executor;
-use rorm_db::sql::builder::BuildSql;
-use rorm_db::sql::builder::SqlBuilder;
 use rorm_db::sql::on_conflict::OnConflict;
 use rorm_db::sql::update::Update;
 
@@ -385,9 +383,5 @@ async fn update_impl<'a>(
         condition,
     };
 
-    let mut builder = SqlBuilder::new(db.dialect());
-    ast.push_to(&mut builder);
-    let (string, params) = builder.finish();
-
-    db.fetch_affected_rows(string, params).await
+    db.fetch_affected_rows(&ast).await
 }

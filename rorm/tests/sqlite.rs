@@ -10,10 +10,7 @@ use rorm_db::Executor;
 async fn sqlite_decode_untyped_null() {
     let db = sqlite_in_memory(()).await.unwrap();
 
-    let row = db
-        .fetch_one("SELECT NULL;".to_string(), Vec::new())
-        .await
-        .unwrap();
+    let row = db.fetch_one("SELECT NULL;").await.unwrap();
     assert_eq!(row.get::<i32>(0).map_err(e), Err(UNEXPECTED_NULL));
     assert_eq!(row.get::<Option<i32>>(0).map_err(e), Ok(None));
     assert_eq!(i32::decode(&row, 0).map_err(e), Err(UNEXPECTED_NULL));
@@ -29,10 +26,7 @@ async fn sqlite_decode_typed_null() {
         .await
         .unwrap();
 
-    let row = db
-        .fetch_one("SELECT value FROM test;".to_string(), Vec::new())
-        .await
-        .unwrap();
+    let row = db.fetch_one("SELECT value FROM test;").await.unwrap();
     assert_eq!(row.get::<i32>(0).map_err(e), Err(UNEXPECTED_NULL));
     assert_eq!(row.get::<Option<i32>>(0).map_err(e), Ok(None));
     assert_eq!(i32::decode(&row, 0).map_err(e), Err(UNEXPECTED_NULL));

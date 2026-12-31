@@ -160,22 +160,20 @@ pub fn query<'exe, Leaf: ExprLeaf, Q: QueryType<'exe>>(
     distinct: bool,
     #[cfg(feature = "postgres-only")] locking_clause: Option<LockingClause>,
 ) -> Q {
-    let q = Select {
-        distinct,
-        exprs,
-        from: model.to_string(),
-        joins,
-        condition,
-        order_by,
-        limit: Q::get_limit(limit),
-        offset,
-        #[cfg(feature = "postgres-only")]
-        locking_clause,
-    };
-
-    let (query_string, bind_params) = q.build(executor.dialect());
-
-    executor.fetch_generic(query_string, bind_params).into()
+    executor
+        .fetch_generic(&Select {
+            distinct,
+            exprs,
+            from: model.to_string(),
+            joins,
+            condition,
+            order_by,
+            limit: Q::get_limit(limit),
+            offset,
+            #[cfg(feature = "postgres-only")]
+            locking_clause,
+        })
+        .into()
 }
 
 /// Inserts a single row and returns columns from it.
@@ -193,17 +191,15 @@ pub async fn insert_returning(
     values: Vec<Value<'_>>,
     returning: Vec<String>,
 ) -> Result<Row, Error> {
-    let q = Insert {
-        table: model.to_string(),
-        columns,
-        row_values: vec![values],
-        on_conflict: OnConflict::ABORT,
-        returning: Some(returning),
-    };
-
-    let (query_string, bind_params) = q.build(executor.dialect());
-
-    executor.fetch_one(query_string, bind_params).await
+    executor
+        .fetch_one(&Insert {
+            table: model.to_string(),
+            columns,
+            row_values: vec![values],
+            on_conflict: OnConflict::ABORT,
+            returning: Some(returning),
+        })
+        .await
 }
 
 /// Inserts a single row.
@@ -219,17 +215,15 @@ pub async fn insert(
     columns: Vec<String>,
     values: Vec<Value<'_>>,
 ) -> Result<(), Error> {
-    let q = Insert {
-        table: model.to_string(),
-        columns,
-        row_values: vec![values],
-        on_conflict: OnConflict::ABORT,
-        returning: None,
-    };
-
-    let (query_string, bind_params) = q.build(executor.dialect());
-
-    executor.fetch_nothing(query_string, bind_params).await
+    executor
+        .fetch_nothing(&Insert {
+            table: model.to_string(),
+            columns,
+            row_values: vec![values],
+            on_conflict: OnConflict::ABORT,
+            returning: None,
+        })
+        .await
 }
 
 /// This method is used to bulk insert rows.
@@ -250,16 +244,14 @@ pub async fn insert_bulk(
     let mut tr = executor.ensure_transaction().await?;
 
     for chunk in rows.chunks(25) {
-        let q = Insert {
+        tr.fetch_nothing(&Insert {
             table: model.to_string(),
             columns: columns.clone(),
             row_values: chunk.to_vec(),
             on_conflict: OnConflict::ABORT,
             returning: None,
-        };
-        let (insert_query, insert_params) = q.build(tr.dialect());
-
-        tr.fetch_nothing(insert_query, insert_params).await?;
+        })
+        .await?;
     }
 
     tr.commit_if_owned().await.map_err(|x| match x {
@@ -292,16 +284,16 @@ pub async fn insert_bulk_returning(
 
     let mut inserted = Vec::with_capacity(rows.len());
     for chunk in rows.chunks(25) {
-        let q = Insert {
-            table: model.to_string(),
-            columns: columns.clone(),
-            row_values: chunk.to_vec(),
-            on_conflict: OnConflict::ABORT,
-            returning: Some(returning.clone()),
-        };
-        let (insert_query, insert_params) = q.build(tr.dialect());
-
-        inserted.extend(tr.fetch_all(insert_query, insert_params).await?);
+        inserted.extend(
+            tr.fetch_all(&Insert {
+                table: model.to_string(),
+                columns: columns.clone(),
+                row_values: chunk.to_vec(),
+                on_conflict: OnConflict::ABORT,
+                returning: Some(returning.clone()),
+            })
+            .await?,
+        );
     }
 
     tr.commit_if_owned().await.map_err(|x| match x {
@@ -330,16 +322,12 @@ pub async fn delete<Leaf: ExprLeaf>(
     joins: Option<Joins<Leaf>>,
     condition: Option<Expr<Leaf>>,
 ) -> Result<u64, Error> {
-    let q = Delete {
-        table: model.to_string(),
-        joins,
-        condition,
-    };
-
-    let (query_string, bind_params) = q.build(executor.dialect());
-
     executor
-        .fetch_affected_rows(query_string, bind_params)
+        .fetch_affected_rows(&Delete {
+            table: model.to_string(),
+            joins,
+            condition,
+        })
         .await
 }
 
@@ -363,17 +351,13 @@ pub async fn update<Leaf: ExprLeaf>(
     joins: Option<Joins<Leaf>>,
     condition: Option<Expr<Leaf>>,
 ) -> Result<u64, Error> {
-    let q = Update {
-        table: model.to_string(),
-        on_conflict: OnConflict::ABORT,
-        updates,
-        condition,
-        joins,
-    };
-
-    let (query_string, bind_params) = q.build(executor.dialect());
-
     executor
-        .fetch_affected_rows(query_string, bind_params)
+        .fetch_affected_rows(&Update {
+            table: model.to_string(),
+            on_conflict: OnConflict::ABORT,
+            updates,
+            condition,
+            joins,
+        })
         .await
 }

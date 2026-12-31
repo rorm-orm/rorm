@@ -88,13 +88,10 @@ pub async fn run_migrate_custom(
         .with_context(|| "Couldn't create internal last migration table")?;
 
     let last_migration: Option<i32> = db
-        .fetch_optional(
-            format!(
-                "SELECT migration_id FROM {} ORDER BY id DESC LIMIT 1;",
-                last_migration_table_name
-            ),
-            Vec::new(),
-        )
+        .fetch_optional(format!(
+            "SELECT migration_id FROM {} ORDER BY id DESC LIMIT 1;",
+            last_migration_table_name
+        ))
         .await
         .and_then(|option| option.map(|row| row.get(0)).transpose().map_err(Into::into))
         .with_context(|| {
@@ -238,8 +235,8 @@ pub async fn create_last_migration_table(
         .if_not_exists()
         .build()?;
 
-    for (query_string, bind_params) in statements {
-        tx.fetch_nothing(query_string, bind_params).await?;
+    for query in statements {
+        tx.fetch_nothing(query).await?;
     }
 
     Ok(())
