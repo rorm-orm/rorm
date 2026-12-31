@@ -259,7 +259,7 @@ impl<Leaf: ExprLeaf> BuildSql for ExprBinary<Leaf> {
         #[cfg(feature = "sqlite")]
         if matches!(builder.dialect(), DBImpl::SQLite) && matches!(keyword, "LIKE" | "NOT LIKE") {
             // Sqlite does not default it
-            builder.push_str(" ESCAPE '\'");
+            builder.push_str(" ESCAPE '\\'");
         }
         #[cfg(feature = "postgres-only")]
         if matches!(

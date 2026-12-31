@@ -173,6 +173,22 @@ fn sqlite_order_by() {
 }
 
 #[test]
+#[cfg(feature = "all-drivers")]
+fn sqlite_like() {
+    custom_panic_hook();
+
+    let sql = get_sql(DBImpl::SQLite, |db| {
+        rorm::query(db, User.id)
+            .condition(User.name.like("bob"))
+            .all()
+    });
+    assert_eq!(
+        sql,
+        r#"SELECT "user"."id" FROM "user" WHERE ("user"."name" LIKE ? ESCAPE '\');"#
+    );
+}
+
+#[test]
 fn count_all() {
     assert_sql(
         |db| rorm::query(db, Post.count()).one(),
