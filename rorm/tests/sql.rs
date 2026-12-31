@@ -15,7 +15,6 @@ use rorm::fields::types::ForeignModel;
 use rorm_db::executor::DynamicExecutor;
 use rorm_db::executor::Executable;
 use rorm_db::executor::FetchGeneric;
-use rorm_db::sql::value::Value;
 use rorm_db::sql::DBImpl;
 use rorm_db::transaction::MaybeOwnedTransaction;
 use rorm_db::Error;

@@ -1,3 +1,4 @@
+use rorm::and;
 use rorm::testing::TestDb;
 use rorm_macro::Model;
 
@@ -6,8 +7,13 @@ pub struct CursedModel {
     #[rorm(id)]
     pub id: i64,
 
+    pub normal_field: i64,
+
     #[rorm(rename = "MixedCase")]
     pub mixed_case: i64,
+
+    #[rorm(rename = "SELECT")]
+    pub keyword: i64,
 }
 
 #[derive(Model, PartialEq, Debug)]
@@ -17,11 +23,18 @@ pub struct SingleString {
 }
 
 #[rorm_macro::test]
-async fn order_by(db: TestDb) {
+async fn cursed_column_names(db: TestDb) {
     let db = db.prepare((CursedModel,)).await;
 
     rorm::query(&db, CursedModel)
+        .condition(and![
+            CursedModel.normal_field.equals(1337),
+            CursedModel.mixed_case.equals(1337),
+            CursedModel.keyword.equals(1337)
+        ])
+        .order_asc(CursedModel.normal_field)
         .order_asc(CursedModel.mixed_case)
+        .order_asc(CursedModel.keyword)
         .all()
         .await
         .unwrap();
