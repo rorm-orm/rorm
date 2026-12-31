@@ -10,7 +10,6 @@ pub use rorm_db::sql::expr::NaryOperator;
 pub use rorm_db::sql::expr::TernaryOperator;
 pub use rorm_db::sql::expr::UnaryOperator;
 
-
 use crate::fields::proxy::FieldProxy;
 use crate::fields::proxy::FieldProxyImpl;
 use crate::fields::utils::column_name::ColumnName;

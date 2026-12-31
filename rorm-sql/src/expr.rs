@@ -1,7 +1,6 @@
 use crate::builder::BuildSql;
 use crate::builder::SqlBuilder;
 use crate::value::Value;
-use crate::DBImpl;
 
 /// Any expression
 #[derive(Debug, PartialEq, Clone)]
