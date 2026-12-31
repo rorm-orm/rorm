@@ -1,6 +1,8 @@
 name: Build & Test for Linux
 on:
   push:
+    # Tags are only pushed for commits which are already on a branch
+    branches: ["**"]
     paths-ignore:
       - "**.md"
   # Pushes to branches of this repository already trigger a run,

@@ -1,0 +1,33 @@
+name: GitHub Releases
+on:
+  push:
+    tags:
+      - "*/v*" # e.g. `rorm-db/v0.14.2`
+  # GitHub doesn't trigger any workflow when more than three tags are pushed at once.
+  # In this case, run this workflow manually: It creates all releases which are missing.
+  workflow_dispatch:
+
+# Concurrent runs would try to create the same releases.
+# A pending run may be replaced by a newer one, because each run handles all tags.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Create missing releases
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # The script needs all tags and their commits
+
+      # This doesn't publish to crates.io, which is done manually before pushing the tag.
+      - name: Create GitHub releases
+        run: python3 .github/scripts/github_releases.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
