@@ -56,6 +56,9 @@ Changes which require you to adjust existing code are marked as **Breaking**.
   (`I: FieldProxyImpl<Field: Field<Type = Self>>`).
   This only affects you if you implement them for your own field types.
 - **Breaking:** `QueryBuilder` has separate generic parameters for its limit and its offset.
+- **Breaking:** The `fetch_...` methods of `rorm::db::Executor` take the query and its values as a single argument.
+  Wrap your existing arguments in a tuple, i.e. `db.fetch_all((query, values))`,
+  or pass just the string if there are no values.
 - **Breaking:** Moved `Ordering` from `rorm::db::sql::ordering` to `rorm::db::sql::select`.
   See the changelogs of [`rorm-db`](../rorm-db/CHANGELOG.md) and [`rorm-sql`](../rorm-sql/CHANGELOG.md)
   for everything else in `rorm::db`.

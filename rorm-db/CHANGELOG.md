@@ -7,14 +7,30 @@ Changes which require you to adjust existing code are marked as **Breaking**.
 
 ## [Unreleased]
 
+### Added
+
+- `rorm_db::executor::Executable`, everything an `Executor` can execute:
+  a string, a tuple of a string and its values
+  or a reference to `rorm-sql`'s `Select`, `Insert`, `Update` or `Delete`.
+
 ### Changed
 
+- **Breaking:** The `fetch_...` methods of `Executor` take a single `impl Executable`
+  instead of a `String` and a `Vec<Value>`.
+  Wrap your existing arguments in a tuple, i.e. `fetch_all((query, values))`,
+  or pass just the string if there are no values.
 - **Breaking:** `query`, `insert`, `insert_returning`, `insert_bulk`, `insert_bulk_returning`, `update` and `delete`
   take owned values (`String` and `Vec`) instead of slices.
   Conditions are `rorm-sql`'s new `Expr` instead of `Condition`.
 - **Breaking:** `query` takes its limit and its offset as separate parameters, so an offset no longer requires a limit.
   The limit is `Option<u64>` for `FetchAll` and `FetchStream`, and `()` for `FetchOne` and `FetchOptional`.
 - **Breaking:** `update` panics instead of returning an error, if there are no columns to update.
+
+### Deprecated
+
+- `query`, `insert`, `insert_returning`, `update` and `delete` from `rorm_db::database`.
+  Pass a `Select`, `Insert`, `Update` or `Delete` to the `Executor` instead,
+  e.g. `executor.fetch_affected_rows(&Delete { .. })`.
 
 ### Removed
 
