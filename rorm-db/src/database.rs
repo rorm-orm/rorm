@@ -319,7 +319,7 @@ pub async fn insert_bulk_returning(
 ///
 /// **Returns** the rows affected of the delete statement. Note that this also includes
 /// relations, etc.
-#[deprecated(note = "Use `executor.fetch_affected_rows(&Update { .. })` instead")]
+#[deprecated(note = "Use `executor.fetch_affected_rows(&Delete { .. })` instead")]
 pub async fn delete<Leaf: ExprLeaf>(
     executor: impl Executor<'_>,
     model: &str,

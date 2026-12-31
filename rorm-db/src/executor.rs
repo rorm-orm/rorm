@@ -94,7 +94,8 @@ pub trait Executor<'exe>: Sized {
     /// # use rorm_db::executor::{Executor, FetchGeneric};
     /// #
     /// fn complex_query<'exe>(db: impl Executor<'exe>) -> FetchGeneric<'exe> {
-    ///     db.fetch_generic(todo!("Construct a very"), todo!("complex query"))
+    ///     let query: String = todo!("Construct a very complex query");
+    ///     db.fetch_generic(query)
     /// }
     ///
     /// async fn caller(db: rorm_db::Database) -> Result<(), rorm_db::Error>  {
@@ -112,7 +113,8 @@ pub trait Executor<'exe>: Sized {
     /// # use rorm_db::executor::{Executor, FetchAll, FetchStream, FetchGeneric};
     /// #
     /// fn complex_query<'exe, Q: From<FetchGeneric<'exe>>>(db: impl Executor<'exe>) -> Q {
-    ///     db.fetch_generic(todo!("Construct a very"), todo!("complex query")).into()
+    ///     let query: String = todo!("Construct a very complex query");
+    ///     db.fetch_generic(query).into()
     /// }
     ///
     /// async fn caller(db: rorm_db::Database) -> Result<(), rorm_db::Error>  {
