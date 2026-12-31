@@ -255,8 +255,7 @@ impl<Leaf: ExprLeaf> BuildSql for ExprBinary<Leaf> {
         builder.push_str(keyword);
         builder.push_str(" ");
         rhs.push_to(builder);
-        #[cfg(feature = "sqlite")]
-        if matches!(builder.dialect(), DBImpl::SQLite) && matches!(keyword, "LIKE" | "NOT LIKE") {
+        if builder.is_sqlite() && matches!(keyword, "LIKE" | "NOT LIKE") {
             // Sqlite does not default it
             builder.push_str(" ESCAPE '\\'");
         }
