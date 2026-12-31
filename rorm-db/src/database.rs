@@ -148,6 +148,7 @@ impl Drop for Database {
 ///   (for [`FetchOne`](crate::executor::FetchOne) and [`FetchOptional`](crate::executor::FetchOptional)).
 /// - `offset`: Optional offset to apply to the query.
 #[allow(clippy::too_many_arguments)] // TODO: refactor this API, clippy is right
+#[deprecated(note = "Use `executor.fetch_...(&Select { .. })` instead")]
 pub fn query<'exe, Leaf: ExprLeaf, Q: QueryType<'exe>>(
     executor: impl Executor<'exe>,
     model: &str,
@@ -184,6 +185,7 @@ pub fn query<'exe, Leaf: ExprLeaf, Q: QueryType<'exe>>(
 /// - `columns`: Columns to set `values` for.
 /// - `values`: Values to bind to the corresponding columns.
 /// - `returning`: Columns to query from the inserted row.
+#[deprecated(note = "Use `executor.fetch_one(&Insert { .. })` instead")]
 pub async fn insert_returning(
     executor: impl Executor<'_>,
     model: &str,
@@ -209,6 +211,7 @@ pub async fn insert_returning(
 /// - `model`: Table to insert to
 /// - `columns`: Columns to set `values` for.
 /// - `values`: Values to bind to the corresponding columns.
+#[deprecated(note = "Use `executor.fetch_nothing(&Insert { .. })` instead")]
 pub async fn insert(
     executor: impl Executor<'_>,
     model: &str,
@@ -316,6 +319,7 @@ pub async fn insert_bulk_returning(
 ///
 /// **Returns** the rows affected of the delete statement. Note that this also includes
 /// relations, etc.
+#[deprecated(note = "Use `executor.fetch_affected_rows(&Update { .. })` instead")]
 pub async fn delete<Leaf: ExprLeaf>(
     executor: impl Executor<'_>,
     model: &str,
@@ -344,6 +348,7 @@ pub async fn delete<Leaf: ExprLeaf>(
 ///
 /// **Returns** the rows affected from the update statement. Note that this also includes
 /// relations, etc.
+#[deprecated(note = "Use `executor.fetch_affected_rows(&Update { .. })` instead")]
 pub async fn update<Leaf: ExprLeaf>(
     executor: impl Executor<'_>,
     model: &str,

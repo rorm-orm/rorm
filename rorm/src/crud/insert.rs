@@ -5,6 +5,8 @@ use std::marker::PhantomData;
 use rorm_db::database;
 use rorm_db::error::Error;
 use rorm_db::executor::Executor;
+use rorm_db::sql::insert::Insert;
+use rorm_db::sql::on_conflict::OnConflict;
 
 use crate::crud::decoder::Decoder;
 use crate::crud::selector::Selector;
@@ -204,9 +206,15 @@ where
             .get_returning()
             .expect("Should have been checked in set_select");
 
-        let row =
-            database::insert_returning(self.executor, P::Model::TABLE, columns, values, returning)
-                .await?;
+        let ast = Insert {
+            table: M::TABLE.to_string(),
+            columns,
+            row_values: vec![values],
+            on_conflict: OnConflict::ABORT,
+            returning: Some(returning),
+        };
+
+        let row = self.executor.fetch_one(&ast).await?;
         Ok(decoder.decode(&row)?)
     }
 
@@ -287,7 +295,15 @@ where
         let values = patch.references();
         let values: Vec<_> = values.iter().map(Value::as_sql).collect();
 
-        database::insert(self.executor, M::TABLE, columns, values).await
+        let ast = Insert {
+            table: M::TABLE.to_string(),
+            columns,
+            row_values: vec![values],
+            on_conflict: OnConflict::ABORT,
+            returning: None,
+        };
+
+        self.executor.fetch_nothing(&ast).await
     }
 
     /// See [`InsertBuilder::bulk`]
