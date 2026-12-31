@@ -1,13 +1,15 @@
 //! SQL expressions
 
+pub use rorm_db::sql::expr::BinaryOperator;
 use rorm_db::sql::expr::ExprBinary;
 use rorm_db::sql::expr::ExprLeaf;
 use rorm_db::sql::expr::ExprNary;
 use rorm_db::sql::expr::ExprTernary;
 use rorm_db::sql::expr::ExprUnary;
-use rorm_db::sql::expr::NaryOperator;
-use rorm_db::sql::expr::TernaryOperator;
-use rorm_db::sql::expr::UnaryOperator;
+pub use rorm_db::sql::expr::NaryOperator;
+pub use rorm_db::sql::expr::TernaryOperator;
+pub use rorm_db::sql::expr::UnaryOperator;
+
 
 use crate::fields::proxy::FieldProxy;
 use crate::fields::proxy::FieldProxyImpl;
@@ -16,7 +18,6 @@ use crate::internal::field::Field;
 use crate::internal::query_context::QueryContext;
 use crate::internal::relation_path::Path;
 use crate::internal::relation_path::PathId;
-use crate::value::BinaryOperator;
 use crate::value::Value;
 
 mod sql {

@@ -2,9 +2,6 @@
 
 use std::borrow::Cow;
 
-pub use rorm_db::sql::expr::BinaryOperator;
-pub use rorm_db::sql::expr::TernaryOperator;
-pub use rorm_db::sql::expr::UnaryOperator;
 use rorm_db::sql::value;
 
 /// A value
