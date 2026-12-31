@@ -236,8 +236,8 @@ mod test {
 
         assert_update_eq!(
             update = update("post", &joins, Some(&condition)),
-            sqlite = r#"UPDATE OR ABORT "post" AS "__target" SET "title" = ? FROM "post" LEFT JOIN "user" AS a ON ("a".id = "post".editor) WHERE "__target"."id" = "post"."id" AND ((("a".name = ?) OR ("post".id = ?)));"#,
-            postgres = r#"UPDATE "post" AS "__target" SET "title" = $1 FROM "post" LEFT JOIN "user" AS a ON ("a".id = "post".editor) WHERE "__target"."id" = "post"."id" AND ((("a".name = $2) OR ("post".id = $3)));"#,
+            sqlite = r#"UPDATE OR ABORT "post" AS "__target" SET "title" = ? FROM "post" LEFT JOIN "user" AS a ON ("a"."id" = "post"."editor") WHERE "__target"."id" = "post"."id" AND ((("a"."name" = ?) OR ("post"."id" = ?)));"#,
+            postgres = r#"UPDATE "post" AS "__target" SET "title" = $1 FROM "post" LEFT JOIN "user" AS a ON ("a"."id" = "post"."editor") WHERE "__target"."id" = "post"."id" AND ((("a"."name" = $2) OR ("post"."id" = $3)));"#,
             values = values.clone(),
         );
     }
@@ -248,8 +248,8 @@ mod test {
 
         assert_update_eq!(
             update = update("post", &joins, None),
-            sqlite = r#"UPDATE OR ABORT "post" AS "__target" SET "title" = ? FROM "post" RIGHT JOIN "thread" AS a ON ("a".id = "post".thread) FULL JOIN "user" AS b ON ("b".id = "post".editor) WHERE "__target"."id" = "post"."id";"#,
-            postgres = r#"UPDATE "post" AS "__target" SET "title" = $1 FROM "post" RIGHT JOIN "thread" AS a ON ("a".id = "post".thread) FULL JOIN "user" AS b ON ("b".id = "post".editor) WHERE "__target"."id" = "post"."id";"#,
+            sqlite = r#"UPDATE OR ABORT "post" AS "__target" SET "title" = ? FROM "post" RIGHT JOIN "thread" AS a ON ("a"."id" = "post"."thread") FULL JOIN "user" AS b ON ("b"."id" = "post"."editor") WHERE "__target"."id" = "post"."id";"#,
+            postgres = r#"UPDATE "post" AS "__target" SET "title" = $1 FROM "post" RIGHT JOIN "thread" AS a ON ("a"."id" = "post"."thread") FULL JOIN "user" AS b ON ("b"."id" = "post"."editor") WHERE "__target"."id" = "post"."id";"#,
             values = vec![Value::String("new")],
         );
     }
@@ -261,8 +261,8 @@ mod test {
 
         assert_update_eq!(
             update = update("post", &joins, None),
-            sqlite = r#"UPDATE OR ABORT "post" AS "__target" SET "title" = ? FROM "post" JOIN "thread" AS a ON ("a".id = "post".thread) LEFT JOIN "user" AS b ON ("b".id = "post".editor) WHERE "__target"."id" = "post"."id";"#,
-            postgres = r#"UPDATE "post" AS "__target" SET "title" = $1 FROM "post" JOIN "thread" AS a ON ("a".id = "post".thread) LEFT JOIN "user" AS b ON ("b".id = "post".editor) WHERE "__target"."id" = "post"."id";"#,
+            sqlite = r#"UPDATE OR ABORT "post" AS "__target" SET "title" = ? FROM "post" JOIN "thread" AS a ON ("a"."id" = "post"."thread") LEFT JOIN "user" AS b ON ("b"."id" = "post"."editor") WHERE "__target"."id" = "post"."id";"#,
+            postgres = r#"UPDATE "post" AS "__target" SET "title" = $1 FROM "post" JOIN "thread" AS a ON ("a"."id" = "post"."thread") LEFT JOIN "user" AS b ON ("b"."id" = "post"."editor") WHERE "__target"."id" = "post"."id";"#,
         );
     }
 
@@ -273,8 +273,8 @@ mod test {
 
         assert_update_eq!(
             update = update("post", &joins, None),
-            sqlite = r#"UPDATE OR ABORT "post" AS "__target" SET "title" = ? FROM "post" CROSS JOIN "thread" AS a ON ("a".id = "post".thread) WHERE "__target"."id" = "post"."id";"#,
-            postgres = r#"UPDATE "post" AS "__target" SET "title" = $1 FROM "post" CROSS JOIN "thread" AS a ON ("a".id = "post".thread) WHERE "__target"."id" = "post"."id";"#,
+            sqlite = r#"UPDATE OR ABORT "post" AS "__target" SET "title" = ? FROM "post" CROSS JOIN "thread" AS a ON ("a"."id" = "post"."thread") WHERE "__target"."id" = "post"."id";"#,
+            postgres = r#"UPDATE "post" AS "__target" SET "title" = $1 FROM "post" CROSS JOIN "thread" AS a ON ("a"."id" = "post"."thread") WHERE "__target"."id" = "post"."id";"#,
         );
     }
 
@@ -290,8 +290,8 @@ mod test {
 
         assert_update_eq!(
             update = update("post", &joins, Some(&condition)),
-            sqlite = r#"UPDATE OR ABORT "post" AS "__target" SET "title" = ? FROM "post" LEFT JOIN "user" AS a ON (("a".id = "post".editor) AND ("a".name = ?)) JOIN "thread" AS b ON (("b".id = "post".thread) AND ("b".name = ?)) WHERE "__target"."id" = "post"."id" AND (("post".id = ?));"#,
-            postgres = r#"UPDATE "post" AS "__target" SET "title" = $1 FROM "post" LEFT JOIN "user" AS a ON (("a".id = "post".editor) AND ("a".name = $2)) JOIN "thread" AS b ON (("b".id = "post".thread) AND ("b".name = $3)) WHERE "__target"."id" = "post"."id" AND (("post".id = $4));"#,
+            sqlite = r#"UPDATE OR ABORT "post" AS "__target" SET "title" = ? FROM "post" LEFT JOIN "user" AS a ON (("a"."id" = "post"."editor") AND ("a"."name" = ?)) JOIN "thread" AS b ON (("b"."id" = "post"."thread") AND ("b"."name" = ?)) WHERE "__target"."id" = "post"."id" AND (("post"."id" = ?));"#,
+            postgres = r#"UPDATE "post" AS "__target" SET "title" = $1 FROM "post" LEFT JOIN "user" AS a ON (("a"."id" = "post"."editor") AND ("a"."name" = $2)) JOIN "thread" AS b ON (("b"."id" = "post"."thread") AND ("b"."name" = $3)) WHERE "__target"."id" = "post"."id" AND (("post"."id" = $4));"#,
             values = values.clone(),
         );
     }
@@ -302,8 +302,8 @@ mod test {
 
         assert_update_eq!(
             update = update("post", &joins, None),
-            sqlite = r#"UPDATE OR ABORT "post" AS "__target_1" SET "title" = ? FROM "post" LEFT JOIN "user" AS __target ON ("__target".id = "post".editor) WHERE "__target_1"."id" = "post"."id";"#,
-            postgres = r#"UPDATE "post" AS "__target_1" SET "title" = $1 FROM "post" LEFT JOIN "user" AS __target ON ("__target".id = "post".editor) WHERE "__target_1"."id" = "post"."id";"#,
+            sqlite = r#"UPDATE OR ABORT "post" AS "__target_1" SET "title" = ? FROM "post" LEFT JOIN "user" AS __target ON ("__target"."id" = "post"."editor") WHERE "__target_1"."id" = "post"."id";"#,
+            postgres = r#"UPDATE "post" AS "__target_1" SET "title" = $1 FROM "post" LEFT JOIN "user" AS __target ON ("__target"."id" = "post"."editor") WHERE "__target_1"."id" = "post"."id";"#,
         );
     }
 
@@ -313,8 +313,8 @@ mod test {
 
         assert_update_eq!(
             update = update("__target", &joins, None),
-            sqlite = r#"UPDATE OR ABORT "__target" AS "__target_1" SET "title" = ? FROM "__target" LEFT JOIN "user" AS a ON ("a".id = "__target".editor) WHERE "__target_1"."id" = "__target"."id";"#,
-            postgres = r#"UPDATE "__target" AS "__target_1" SET "title" = $1 FROM "__target" LEFT JOIN "user" AS a ON ("a".id = "__target".editor) WHERE "__target_1"."id" = "__target"."id";"#,
+            sqlite = r#"UPDATE OR ABORT "__target" AS "__target_1" SET "title" = ? FROM "__target" LEFT JOIN "user" AS a ON ("a"."id" = "__target"."editor") WHERE "__target_1"."id" = "__target"."id";"#,
+            postgres = r#"UPDATE "__target" AS "__target_1" SET "title" = $1 FROM "__target" LEFT JOIN "user" AS a ON ("a"."id" = "__target"."editor") WHERE "__target_1"."id" = "__target"."id";"#,
         );
     }
 
@@ -337,8 +337,8 @@ mod test {
 
         assert_update_eq!(
             update = update("__Target_1", &joins, None),
-            sqlite = r#"UPDATE OR ABORT "__Target_1" AS "__target_2" SET "title" = ? FROM "__Target_1" LEFT JOIN "user" AS __TARGET ON ("__TARGET".id = "__Target_1".editor) WHERE "__target_2"."id" = "__Target_1"."id";"#,
-            postgres = r#"UPDATE "__Target_1" AS "__target_2" SET "title" = $1 FROM "__Target_1" LEFT JOIN "user" AS __TARGET ON ("__TARGET".id = "__Target_1".editor) WHERE "__target_2"."id" = "__Target_1"."id";"#,
+            sqlite = r#"UPDATE OR ABORT "__Target_1" AS "__target_2" SET "title" = ? FROM "__Target_1" LEFT JOIN "user" AS __TARGET ON ("__TARGET"."id" = "__Target_1"."editor") WHERE "__target_2"."id" = "__Target_1"."id";"#,
+            postgres = r#"UPDATE "__Target_1" AS "__target_2" SET "title" = $1 FROM "__Target_1" LEFT JOIN "user" AS __TARGET ON ("__TARGET"."id" = "__Target_1"."editor") WHERE "__target_2"."id" = "__Target_1"."id";"#,
         );
     }
 
@@ -364,7 +364,7 @@ mod test {
             }
             .build(DBImpl::SQLite)
             .0,
-            r#"UPDATE OR ROLLBACK "post" SET "title" = ? FROM "thread" AS a WHERE (("a".id = "post".thread));"#,
+            r#"UPDATE OR ROLLBACK "post" SET "title" = ? FROM "thread" AS a WHERE (("a"."id" = "post"."thread"));"#,
         );
 
         let (joins, _) = left_join_editor();
@@ -381,7 +381,7 @@ mod test {
             }
             .build(DBImpl::SQLite)
             .0,
-            r#"UPDATE OR ROLLBACK "post" AS "__target" SET "title" = ? FROM "post" LEFT JOIN "user" AS a ON ("a".id = "post".editor) WHERE "__target"."id" = "post"."id";"#,
+            r#"UPDATE OR ROLLBACK "post" AS "__target" SET "title" = ? FROM "post" LEFT JOIN "user" AS a ON ("a"."id" = "post"."editor") WHERE "__target"."id" = "post"."id";"#,
         );
     }
 }

@@ -187,8 +187,8 @@ mod test {
 
         assert_delete_eq!(
             delete = delete("post", &joins, Some(&condition)),
-            sqlite = r#"DELETE FROM "post" AS "__target" WHERE EXISTS (SELECT 1 FROM "post" LEFT JOIN "user" AS a ON ("a".id = "post".editor) WHERE "__target"."id" = "post"."id" AND ((("a".name = ?) OR ("post".id = ?))));"#,
-            postgres = r#"DELETE FROM "post" AS "__target" USING "post" LEFT JOIN "user" AS a ON ("a".id = "post".editor) WHERE "__target"."id" = "post"."id" AND ((("a".name = $1) OR ("post".id = $2)));"#,
+            sqlite = r#"DELETE FROM "post" AS "__target" WHERE EXISTS (SELECT 1 FROM "post" LEFT JOIN "user" AS a ON ("a"."id" = "post"."editor") WHERE "__target"."id" = "post"."id" AND ((("a"."name" = ?) OR ("post"."id" = ?))));"#,
+            postgres = r#"DELETE FROM "post" AS "__target" USING "post" LEFT JOIN "user" AS a ON ("a"."id" = "post"."editor") WHERE "__target"."id" = "post"."id" AND ((("a"."name" = $1) OR ("post"."id" = $2)));"#,
             values = vec![Value::String("bob"), Value::I64(3)],
         );
     }
@@ -199,8 +199,8 @@ mod test {
 
         assert_delete_eq!(
             delete = delete("post", &joins, None),
-            sqlite = r#"DELETE FROM "post" AS "__target" WHERE EXISTS (SELECT 1 FROM "post" RIGHT JOIN "thread" AS a ON ("a".id = "post".thread) FULL JOIN "user" AS b ON ("b".id = "post".editor) WHERE "__target"."id" = "post"."id");"#,
-            postgres = r#"DELETE FROM "post" AS "__target" USING "post" RIGHT JOIN "thread" AS a ON ("a".id = "post".thread) FULL JOIN "user" AS b ON ("b".id = "post".editor) WHERE "__target"."id" = "post"."id";"#,
+            sqlite = r#"DELETE FROM "post" AS "__target" WHERE EXISTS (SELECT 1 FROM "post" RIGHT JOIN "thread" AS a ON ("a"."id" = "post"."thread") FULL JOIN "user" AS b ON ("b"."id" = "post"."editor") WHERE "__target"."id" = "post"."id");"#,
+            postgres = r#"DELETE FROM "post" AS "__target" USING "post" RIGHT JOIN "thread" AS a ON ("a"."id" = "post"."thread") FULL JOIN "user" AS b ON ("b"."id" = "post"."editor") WHERE "__target"."id" = "post"."id";"#,
             values = vec![],
         );
     }
@@ -212,8 +212,8 @@ mod test {
 
         assert_delete_eq!(
             delete = delete("post", &joins, None),
-            sqlite = r#"DELETE FROM "post" AS "__target" WHERE EXISTS (SELECT 1 FROM "post" JOIN "thread" AS a ON ("a".id = "post".thread) LEFT JOIN "user" AS b ON ("b".id = "post".editor) WHERE "__target"."id" = "post"."id");"#,
-            postgres = r#"DELETE FROM "post" AS "__target" USING "post" JOIN "thread" AS a ON ("a".id = "post".thread) LEFT JOIN "user" AS b ON ("b".id = "post".editor) WHERE "__target"."id" = "post"."id";"#,
+            sqlite = r#"DELETE FROM "post" AS "__target" WHERE EXISTS (SELECT 1 FROM "post" JOIN "thread" AS a ON ("a"."id" = "post"."thread") LEFT JOIN "user" AS b ON ("b"."id" = "post"."editor") WHERE "__target"."id" = "post"."id");"#,
+            postgres = r#"DELETE FROM "post" AS "__target" USING "post" JOIN "thread" AS a ON ("a"."id" = "post"."thread") LEFT JOIN "user" AS b ON ("b"."id" = "post"."editor") WHERE "__target"."id" = "post"."id";"#,
         );
     }
 
@@ -224,8 +224,8 @@ mod test {
 
         assert_delete_eq!(
             delete = delete("post", &joins, None),
-            sqlite = r#"DELETE FROM "post" AS "__target" WHERE EXISTS (SELECT 1 FROM "post" CROSS JOIN "thread" AS a ON ("a".id = "post".thread) WHERE "__target"."id" = "post"."id");"#,
-            postgres = r#"DELETE FROM "post" AS "__target" USING "post" CROSS JOIN "thread" AS a ON ("a".id = "post".thread) WHERE "__target"."id" = "post"."id";"#,
+            sqlite = r#"DELETE FROM "post" AS "__target" WHERE EXISTS (SELECT 1 FROM "post" CROSS JOIN "thread" AS a ON ("a"."id" = "post"."thread") WHERE "__target"."id" = "post"."id");"#,
+            postgres = r#"DELETE FROM "post" AS "__target" USING "post" CROSS JOIN "thread" AS a ON ("a"."id" = "post"."thread") WHERE "__target"."id" = "post"."id";"#,
         );
     }
 
@@ -236,8 +236,8 @@ mod test {
 
         assert_delete_eq!(
             delete = delete("post", &joins, Some(&condition)),
-            sqlite = r#"DELETE FROM "post" AS "__target" WHERE EXISTS (SELECT 1 FROM "post" LEFT JOIN "user" AS a ON (("a".id = "post".editor) AND ("a".name = ?)) JOIN "thread" AS b ON (("b".id = "post".thread) AND ("b".name = ?)) WHERE "__target"."id" = "post"."id" AND (("post".id = ?)));"#,
-            postgres = r#"DELETE FROM "post" AS "__target" USING "post" LEFT JOIN "user" AS a ON (("a".id = "post".editor) AND ("a".name = $1)) JOIN "thread" AS b ON (("b".id = "post".thread) AND ("b".name = $2)) WHERE "__target"."id" = "post"."id" AND (("post".id = $3));"#,
+            sqlite = r#"DELETE FROM "post" AS "__target" WHERE EXISTS (SELECT 1 FROM "post" LEFT JOIN "user" AS a ON (("a"."id" = "post"."editor") AND ("a"."name" = ?)) JOIN "thread" AS b ON (("b"."id" = "post"."thread") AND ("b"."name" = ?)) WHERE "__target"."id" = "post"."id" AND (("post"."id" = ?)));"#,
+            postgres = r#"DELETE FROM "post" AS "__target" USING "post" LEFT JOIN "user" AS a ON (("a"."id" = "post"."editor") AND ("a"."name" = $1)) JOIN "thread" AS b ON (("b"."id" = "post"."thread") AND ("b"."name" = $2)) WHERE "__target"."id" = "post"."id" AND (("post"."id" = $3));"#,
             values = values.clone(),
         );
     }
@@ -248,8 +248,8 @@ mod test {
 
         assert_delete_eq!(
             delete = delete("post", &joins, None),
-            sqlite = r#"DELETE FROM "post" AS "__target_1" WHERE EXISTS (SELECT 1 FROM "post" LEFT JOIN "user" AS __target ON ("__target".id = "post".editor) WHERE "__target_1"."id" = "post"."id");"#,
-            postgres = r#"DELETE FROM "post" AS "__target_1" USING "post" LEFT JOIN "user" AS __target ON ("__target".id = "post".editor) WHERE "__target_1"."id" = "post"."id";"#,
+            sqlite = r#"DELETE FROM "post" AS "__target_1" WHERE EXISTS (SELECT 1 FROM "post" LEFT JOIN "user" AS __target ON ("__target"."id" = "post"."editor") WHERE "__target_1"."id" = "post"."id");"#,
+            postgres = r#"DELETE FROM "post" AS "__target_1" USING "post" LEFT JOIN "user" AS __target ON ("__target"."id" = "post"."editor") WHERE "__target_1"."id" = "post"."id";"#,
         );
     }
 
@@ -259,8 +259,8 @@ mod test {
 
         assert_delete_eq!(
             delete = delete("__target", &joins, None),
-            sqlite = r#"DELETE FROM "__target" AS "__target_1" WHERE EXISTS (SELECT 1 FROM "__target" LEFT JOIN "user" AS a ON ("a".id = "__target".editor) WHERE "__target_1"."id" = "__target"."id");"#,
-            postgres = r#"DELETE FROM "__target" AS "__target_1" USING "__target" LEFT JOIN "user" AS a ON ("a".id = "__target".editor) WHERE "__target_1"."id" = "__target"."id";"#,
+            sqlite = r#"DELETE FROM "__target" AS "__target_1" WHERE EXISTS (SELECT 1 FROM "__target" LEFT JOIN "user" AS a ON ("a"."id" = "__target"."editor") WHERE "__target_1"."id" = "__target"."id");"#,
+            postgres = r#"DELETE FROM "__target" AS "__target_1" USING "__target" LEFT JOIN "user" AS a ON ("a"."id" = "__target"."editor") WHERE "__target_1"."id" = "__target"."id";"#,
         );
     }
 
@@ -283,8 +283,8 @@ mod test {
 
         assert_delete_eq!(
             delete = delete("__Target_1", &joins, None),
-            sqlite = r#"DELETE FROM "__Target_1" AS "__target_2" WHERE EXISTS (SELECT 1 FROM "__Target_1" LEFT JOIN "user" AS __TARGET ON ("__TARGET".id = "__Target_1".editor) WHERE "__target_2"."id" = "__Target_1"."id");"#,
-            postgres = r#"DELETE FROM "__Target_1" AS "__target_2" USING "__Target_1" LEFT JOIN "user" AS __TARGET ON ("__TARGET".id = "__Target_1".editor) WHERE "__target_2"."id" = "__Target_1"."id";"#,
+            sqlite = r#"DELETE FROM "__Target_1" AS "__target_2" WHERE EXISTS (SELECT 1 FROM "__Target_1" LEFT JOIN "user" AS __TARGET ON ("__TARGET"."id" = "__Target_1"."editor") WHERE "__target_2"."id" = "__Target_1"."id");"#,
+            postgres = r#"DELETE FROM "__Target_1" AS "__target_2" USING "__Target_1" LEFT JOIN "user" AS __TARGET ON ("__TARGET"."id" = "__Target_1"."editor") WHERE "__target_2"."id" = "__Target_1"."id";"#,
         );
     }
 }

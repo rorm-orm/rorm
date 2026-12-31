@@ -89,7 +89,7 @@ fn main() {
             .condition(Pixel.id.equals(0))
             .all()
     });
-    assert_eq!(sql, r#"SELECT "px"."id" FROM "px" WHERE ("px".id = $1);"#);
+    assert_eq!(sql, r#"SELECT "px"."id" FROM "px" WHERE ("px"."id" = $1);"#);
 
     let sql = get_sql(DBImpl::Postgres, |db| {
         rorm::query(db, Pixel.id)
@@ -98,7 +98,7 @@ fn main() {
     });
     assert_eq!(
         sql,
-        r#"SELECT "px"."id" FROM "px" WHERE ("px".color_r = $1);"#
+        r#"SELECT "px"."id" FROM "px" WHERE ("px"."color_r" = $1);"#
     );
 
     let sql = get_sql(DBImpl::Postgres, |db| {
@@ -110,7 +110,7 @@ fn main() {
     });
     assert_eq!(
         sql,
-        r#"SELECT "px"."id" FROM "px" ORDER BY "px".pos_x, "px".pos_y, "px".id, "px".color_r DESC, "px".color_g DESC, "px".color_b DESC;"#
+        r#"SELECT "px"."id" FROM "px" ORDER BY "px"."pos_x", "px"."pos_y", "px"."id", "px"."color_r" DESC, "px"."color_g" DESC, "px"."color_b" DESC;"#
     );
 
     let sql = get_sql(DBImpl::Postgres, |db| async move {
@@ -150,7 +150,7 @@ fn sqlite_update() {
     });
     assert_eq!(
         sql,
-        r#"UPDATE OR ABORT "px" SET "pos_x" = ?, "color_r" = ?, "color_g" = ?, "color_b" = ? WHERE ("px".id = ?);"#
+        r#"UPDATE OR ABORT "px" SET "pos_x" = ?, "color_r" = ?, "color_g" = ?, "color_b" = ? WHERE ("px"."id" = ?);"#
     );
 }
 
@@ -168,7 +168,7 @@ fn sqlite_order_by() {
     });
     assert_eq!(
         sql,
-        r#"SELECT "px"."id" FROM "px" ORDER BY "px".pos_x, "px".pos_y, "px".id, "px".color_r DESC, "px".color_g DESC, "px".color_b DESC;"#
+        r#"SELECT "px"."id" FROM "px" ORDER BY "px"."pos_x", "px"."pos_y", "px"."id", "px"."color_r" DESC, "px"."color_g" DESC, "px"."color_b" DESC;"#
     );
 }
 
@@ -189,8 +189,8 @@ fn count_all_with_condition() {
                 .condition(Post.thread.name.equals("rust"))
                 .one()
         },
-        r#"SELECT COUNT(*) FROM "post" JOIN "thread" AS b ON ("b".id = "post".thread) WHERE ("b".name = $1) LIMIT 1;"#,
-        r#"SELECT COUNT(*) FROM "post" JOIN "thread" AS b ON ("b".id = "post".thread) WHERE ("b".name = ?) LIMIT 1;"#,
+        r#"SELECT COUNT(*) FROM "post" JOIN "thread" AS b ON ("b"."id" = "post"."thread") WHERE ("b"."name" = $1) LIMIT 1;"#,
+        r#"SELECT COUNT(*) FROM "post" JOIN "thread" AS b ON ("b"."id" = "post"."thread") WHERE ("b"."name" = ?) LIMIT 1;"#,
     );
 }
 
@@ -207,8 +207,8 @@ fn count_all_in_tuple() {
 fn delete_one_step_path() {
     assert_sql(
         |db| rorm::delete(db, Post).condition(Post.thread.name.equals("rust")),
-        r#"DELETE FROM "post" USING "thread" AS b WHERE (("b".id = "post".thread) AND (("b".name = $1)));"#,
-        r#"DELETE FROM "post" WHERE EXISTS (SELECT 1 FROM "thread" AS b WHERE (("b".id = "post".thread) AND (("b".name = ?))));"#,
+        r#"DELETE FROM "post" USING "thread" AS b WHERE (("b"."id" = "post"."thread") AND (("b"."name" = $1)));"#,
+        r#"DELETE FROM "post" WHERE EXISTS (SELECT 1 FROM "thread" AS b WHERE (("b"."id" = "post"."thread") AND (("b"."name" = ?))));"#,
     );
 }
 
@@ -216,8 +216,8 @@ fn delete_one_step_path() {
 fn delete_multi_step_path() {
     assert_sql(
         |db| rorm::delete(db, Comment).condition(Comment.post.thread.author.name.equals("alice")),
-        r#"DELETE FROM "comment" USING "post" AS b, "thread" AS c, "user" AS d WHERE (("b".id = "comment".post) AND ("c".id = "b".thread) AND ("d".id = "c".author) AND (("d".name = $1)));"#,
-        r#"DELETE FROM "comment" WHERE EXISTS (SELECT 1 FROM "post" AS b, "thread" AS c, "user" AS d WHERE (("b".id = "comment".post) AND ("c".id = "b".thread) AND ("d".id = "c".author) AND (("d".name = ?))));"#,
+        r#"DELETE FROM "comment" USING "post" AS b, "thread" AS c, "user" AS d WHERE (("b"."id" = "comment"."post") AND ("c"."id" = "b"."thread") AND ("d"."id" = "c"."author") AND (("d"."name" = $1)));"#,
+        r#"DELETE FROM "comment" WHERE EXISTS (SELECT 1 FROM "post" AS b, "thread" AS c, "user" AS d WHERE (("b"."id" = "comment"."post") AND ("c"."id" = "b"."thread") AND ("d"."id" = "c"."author") AND (("d"."name" = ?))));"#,
     );
 }
 
@@ -225,8 +225,8 @@ fn delete_multi_step_path() {
 fn delete_back_ref_path() {
     assert_sql(
         |db| rorm::delete(db, Thread).condition(Thread.posts.title.equals("match")),
-        r#"DELETE FROM "thread" USING "post" AS b WHERE (("b".thread = "thread".id) AND (("b".title = $1)));"#,
-        r#"DELETE FROM "thread" WHERE EXISTS (SELECT 1 FROM "post" AS b WHERE (("b".thread = "thread".id) AND (("b".title = ?))));"#,
+        r#"DELETE FROM "thread" USING "post" AS b WHERE (("b"."thread" = "thread"."id") AND (("b"."title" = $1)));"#,
+        r#"DELETE FROM "thread" WHERE EXISTS (SELECT 1 FROM "post" AS b WHERE (("b"."thread" = "thread"."id") AND (("b"."title" = ?))));"#,
     );
 }
 
@@ -242,8 +242,8 @@ fn delete_mixed_own_and_joined_condition() {
                 ),
             ))
         },
-        r#"DELETE FROM "post" USING "thread" AS b, "user" AS c, "user" AS d WHERE (("b".id = "post".thread) AND ("c".id = "b".author) AND ("d".id = "post".editor) AND ((("post".title = $1) AND (("d".name = $2) OR ("c".name = $3)))));"#,
-        r#"DELETE FROM "post" WHERE EXISTS (SELECT 1 FROM "thread" AS b, "user" AS c, "user" AS d WHERE (("b".id = "post".thread) AND ("c".id = "b".author) AND ("d".id = "post".editor) AND ((("post".title = ?) AND (("d".name = ?) OR ("c".name = ?))))));"#,
+        r#"DELETE FROM "post" USING "thread" AS b, "user" AS c, "user" AS d WHERE (("b"."id" = "post"."thread") AND ("c"."id" = "b"."author") AND ("d"."id" = "post"."editor") AND ((("post"."title" = $1) AND (("d"."name" = $2) OR ("c"."name" = $3)))));"#,
+        r#"DELETE FROM "post" WHERE EXISTS (SELECT 1 FROM "thread" AS b, "user" AS c, "user" AS d WHERE (("b"."id" = "post"."thread") AND ("c"."id" = "b"."author") AND ("d"."id" = "post"."editor") AND ((("post"."title" = ?) AND (("d"."name" = ?) OR ("c"."name" = ?))))));"#,
     );
 }
 
@@ -251,8 +251,8 @@ fn delete_mixed_own_and_joined_condition() {
 fn delete_without_joins_is_unchanged() {
     assert_sql(
         |db| rorm::delete(db, Post).condition(Post.id.equals(1)),
-        r#"DELETE FROM "post" WHERE ("post".id = $1);"#,
-        r#"DELETE FROM "post" WHERE ("post".id = ?);"#,
+        r#"DELETE FROM "post" WHERE ("post"."id" = $1);"#,
+        r#"DELETE FROM "post" WHERE ("post"."id" = ?);"#,
     );
     assert_sql(
         |db| rorm::delete(db, Post).all(),
@@ -269,8 +269,8 @@ fn update_one_step_path() {
                 .set(Post.title, "new".to_string())
                 .condition(Post.thread.name.equals("rust"))
         },
-        r#"UPDATE "post" SET "title" = $1 FROM "thread" AS b WHERE (("b".id = "post".thread) AND (("b".name = $2)));"#,
-        r#"UPDATE OR ABORT "post" SET "title" = ? FROM "thread" AS b WHERE (("b".id = "post".thread) AND (("b".name = ?)));"#,
+        r#"UPDATE "post" SET "title" = $1 FROM "thread" AS b WHERE (("b"."id" = "post"."thread") AND (("b"."name" = $2)));"#,
+        r#"UPDATE OR ABORT "post" SET "title" = ? FROM "thread" AS b WHERE (("b"."id" = "post"."thread") AND (("b"."name" = ?)));"#,
     );
 }
 
@@ -282,8 +282,8 @@ fn update_multi_step_path() {
                 .set(Comment.text, "hidden".to_string())
                 .condition(Comment.post.thread.author.name.equals("alice"))
         },
-        r#"UPDATE "comment" SET "text" = $1 FROM "post" AS b, "thread" AS c, "user" AS d WHERE (("b".id = "comment".post) AND ("c".id = "b".thread) AND ("d".id = "c".author) AND (("d".name = $2)));"#,
-        r#"UPDATE OR ABORT "comment" SET "text" = ? FROM "post" AS b, "thread" AS c, "user" AS d WHERE (("b".id = "comment".post) AND ("c".id = "b".thread) AND ("d".id = "c".author) AND (("d".name = ?)));"#,
+        r#"UPDATE "comment" SET "text" = $1 FROM "post" AS b, "thread" AS c, "user" AS d WHERE (("b"."id" = "comment"."post") AND ("c"."id" = "b"."thread") AND ("d"."id" = "c"."author") AND (("d"."name" = $2)));"#,
+        r#"UPDATE OR ABORT "comment" SET "text" = ? FROM "post" AS b, "thread" AS c, "user" AS d WHERE (("b"."id" = "comment"."post") AND ("c"."id" = "b"."thread") AND ("d"."id" = "c"."author") AND (("d"."name" = ?)));"#,
     );
 }
 
@@ -295,8 +295,8 @@ fn update_back_ref_path() {
                 .set(Thread.name, "matched".to_string())
                 .condition(Thread.posts.title.equals("match"))
         },
-        r#"UPDATE "thread" SET "name" = $1 FROM "post" AS b WHERE (("b".thread = "thread".id) AND (("b".title = $2)));"#,
-        r#"UPDATE OR ABORT "thread" SET "name" = ? FROM "post" AS b WHERE (("b".thread = "thread".id) AND (("b".title = ?)));"#,
+        r#"UPDATE "thread" SET "name" = $1 FROM "post" AS b WHERE (("b"."thread" = "thread"."id") AND (("b"."title" = $2)));"#,
+        r#"UPDATE OR ABORT "thread" SET "name" = ? FROM "post" AS b WHERE (("b"."thread" = "thread"."id") AND (("b"."title" = ?)));"#,
     );
 }
 
@@ -308,8 +308,8 @@ fn update_without_joins_is_unchanged() {
                 .set(Post.title, "new".to_string())
                 .condition(Post.id.equals(1))
         },
-        r#"UPDATE "post" SET "title" = $1 WHERE ("post".id = $2);"#,
-        r#"UPDATE OR ABORT "post" SET "title" = ? WHERE ("post".id = ?);"#,
+        r#"UPDATE "post" SET "title" = $1 WHERE ("post"."id" = $2);"#,
+        r#"UPDATE OR ABORT "post" SET "title" = ? WHERE ("post"."id" = ?);"#,
     );
     assert_sql(
         |db| {
@@ -349,7 +349,7 @@ fn update_bind_parameters_in_text_order() {
     let postgres = get_statement(DBImpl::Postgres, query);
     assert_eq!(
         postgres.query,
-        r#"UPDATE "placed_px" SET "pos_x" = $1, "pos_y" = $2, "color_r" = $3, "color_g" = $4, "color_b" = $5 FROM "user" AS b WHERE (("b".id = "placed_px".placed_by) AND ((("b".name = $6) AND ("placed_px".pos_x = $7))));"#
+        r#"UPDATE "placed_px" SET "pos_x" = $1, "pos_y" = $2, "color_r" = $3, "color_g" = $4, "color_b" = $5 FROM "user" AS b WHERE (("b"."id" = "placed_px"."placed_by") AND ((("b"."name" = $6) AND ("placed_px"."pos_x" = $7))));"#
     );
     assert_eq!(postgres.values, values);
 
@@ -358,7 +358,7 @@ fn update_bind_parameters_in_text_order() {
         let sqlite = get_statement(DBImpl::SQLite, query);
         assert_eq!(
             sqlite.query,
-            r#"UPDATE OR ABORT "placed_px" SET "pos_x" = ?, "pos_y" = ?, "color_r" = ?, "color_g" = ?, "color_b" = ? FROM "user" AS b WHERE (("b".id = "placed_px".placed_by) AND ((("b".name = ?) AND ("placed_px".pos_x = ?))));"#
+            r#"UPDATE OR ABORT "placed_px" SET "pos_x" = ?, "pos_y" = ?, "color_r" = ?, "color_g" = ?, "color_b" = ? FROM "user" AS b WHERE (("b"."id" = "placed_px"."placed_by") AND ((("b"."name" = ?) AND ("placed_px"."pos_x" = ?))));"#
         );
         assert_eq!(sqlite.values, values);
     }

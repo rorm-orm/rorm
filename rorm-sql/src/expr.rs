@@ -302,22 +302,12 @@ impl<Leaf: ExprLeaf> BuildSql for Expr<Leaf> {
                 ColumnOrValue::Column {
                     table_name,
                     column_name,
-                } => match builder.dialect() {
-                    #[cfg(feature = "sqlite")]
-                    DBImpl::SQLite => {
-                        if let Some(table_name) = table_name {
-                            builder.push_fmt(format_args!("\"{table_name}\"."));
-                        }
-                        builder.push_str(column_name);
+                } => {
+                    if let Some(table_name) = table_name {
+                        builder.push_fmt(format_args!("\"{table_name}\"."));
                     }
-                    #[cfg(feature = "postgres")]
-                    DBImpl::Postgres => {
-                        if let Some(table_name) = table_name {
-                            builder.push_fmt(format_args!("\"{table_name}\"."));
-                        }
-                        builder.push_str(column_name);
-                    }
-                },
+                    builder.push_fmt(format_args!("\"{column_name}\""));
+                }
                 ColumnOrValue::Value(x) => builder.push_value(x),
             },
             Expr::Unary(x) => x.push_to(builder),
