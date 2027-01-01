@@ -26,6 +26,7 @@ mod sql {
 }
 
 /// An SQL expression tree
+#[derive(Clone)]
 pub struct Expr<'a> {
     sql: sql::Expr<'a>,
 }
@@ -266,6 +267,7 @@ pub type Join<'a> = rorm_db::sql::join_table::Join<ColumnOrValue<'a>>;
 /// Difference to `rorm-sql`:
 /// - values may be owned
 /// - columns support implicit joins
+#[derive(Clone)]
 pub enum ColumnOrValue<'a> {
     /// A column
     Column(ExprColumn),
@@ -293,11 +295,13 @@ impl<'a, I: FieldProxyImpl> From<FieldProxy<I>> for ColumnOrValue<'a> {
 /// It has two state:
 /// - unprepared: might contain an implicit join; needs processing before building sql
 /// - prepared: any implicit join has been handled; ready for sql
+#[derive(Clone)]
 pub struct ExprColumn {
     name: ColumnName,
     alias: ExprColumnTable,
 }
 
+#[derive(Clone)]
 enum ExprColumnTable {
     Unprepared(fn(&mut QueryContext) -> PathId),
     Prepared(Box<str>),
