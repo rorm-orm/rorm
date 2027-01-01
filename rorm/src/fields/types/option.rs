@@ -29,7 +29,7 @@ where
     T: FieldType<Columns = Array<1>>,
     T: FieldEq<'rhs, Rhs, Any>,
 {
-    fn field_equals<I>(field: FieldProxy<I>, value: Option<Rhs>) -> Expr<'rhs>
+    fn field_equals<I>(field: FieldProxy<I>, value: Option<Rhs>) -> Expr<'rhs, I::Origin>
     where
         I: FieldProxyImpl<Field: Field<Type = Self>>,
     {
@@ -44,7 +44,7 @@ where
         }
     }
 
-    fn field_not_equals<I>(field: FieldProxy<I>, value: Option<Rhs>) -> Expr<'rhs>
+    fn field_not_equals<I>(field: FieldProxy<I>, value: Option<Rhs>) -> Expr<'rhs, I::Origin>
     where
         I: FieldProxyImpl<Field: Field<Type = Self>>,
     {
@@ -66,7 +66,7 @@ where
     Rhs::Item: IntoValue<'rhs>,
     T: SimpleFieldIn<Rhs::Item> + FieldType,
 {
-    fn field_in<I>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>
+    fn field_in<I>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs, I::Origin>
     where
         I: FieldProxyImpl<Field: Field<Type = Self>>,
     {
@@ -76,7 +76,7 @@ where
         Expr::or(args).unwrap_or(Expr::FALSE)
     }
 
-    fn field_not_in<I>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>
+    fn field_not_in<I>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs, I::Origin>
     where
         I: FieldProxyImpl<Field: Field<Type = Self>>,
     {
@@ -92,7 +92,7 @@ where
     Rhs: IntoValue<'rhs>,
     T: SimpleFieldOrd<Rhs> + FieldType<Columns = Array<1>>,
 {
-    fn field_less_than<I>(field: FieldProxy<I>, value: Option<Rhs>) -> Expr<'rhs>
+    fn field_less_than<I>(field: FieldProxy<I>, value: Option<Rhs>) -> Expr<'rhs, I::Origin>
     where
         I: FieldProxyImpl<Field: Field<Type = Self>>,
     {
@@ -105,7 +105,7 @@ where
         )
     }
 
-    fn field_less_equals<I>(field: FieldProxy<I>, value: Option<Rhs>) -> Expr<'rhs>
+    fn field_less_equals<I>(field: FieldProxy<I>, value: Option<Rhs>) -> Expr<'rhs, I::Origin>
     where
         I: FieldProxyImpl<Field: Field<Type = Self>>,
     {
@@ -118,7 +118,7 @@ where
         )
     }
 
-    fn field_greater_than<I>(field: FieldProxy<I>, value: Option<Rhs>) -> Expr<'rhs>
+    fn field_greater_than<I>(field: FieldProxy<I>, value: Option<Rhs>) -> Expr<'rhs, I::Origin>
     where
         I: FieldProxyImpl<Field: Field<Type = Self>>,
     {
@@ -131,7 +131,7 @@ where
         )
     }
 
-    fn field_greater_equals<I>(field: FieldProxy<I>, value: Option<Rhs>) -> Expr<'rhs>
+    fn field_greater_equals<I>(field: FieldProxy<I>, value: Option<Rhs>) -> Expr<'rhs, I::Origin>
     where
         I: FieldProxyImpl<Field: Field<Type = Self>>,
     {
@@ -151,7 +151,10 @@ where
     T: FieldType<Columns = Array<1>>,
     T: FieldLike<'rhs, Rhs, Any>,
 {
-    fn field_like<I: FieldProxyImpl>(field: FieldProxy<I>, value: Option<Rhs>) -> Expr<'rhs> {
+    fn field_like<I: FieldProxyImpl>(
+        field: FieldProxy<I>,
+        value: Option<Rhs>,
+    ) -> Expr<'rhs, I::Origin> {
         if let Some(value) = value {
             Expr::and([
                 Expr::is_some(field.into()),
@@ -163,7 +166,10 @@ where
         }
     }
 
-    fn field_not_like<I: FieldProxyImpl>(field: FieldProxy<I>, value: Option<Rhs>) -> Expr<'rhs> {
+    fn field_not_like<I: FieldProxyImpl>(
+        field: FieldProxy<I>,
+        value: Option<Rhs>,
+    ) -> Expr<'rhs, I::Origin> {
         if let Some(value) = value {
             Expr::or([
                 Expr::is_none(field.into()),

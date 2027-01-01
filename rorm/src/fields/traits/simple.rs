@@ -23,14 +23,14 @@ where
     fn field_equals<I: proxy::FieldProxyImpl>(
         field: proxy::FieldProxy<I>,
         value: Rhs,
-    ) -> Expr<'rhs> {
+    ) -> Expr<'rhs, I::Origin> {
         Expr::equals(field.into(), value.into_value().into())
     }
 
     fn field_not_equals<I: proxy::FieldProxyImpl>(
         field: proxy::FieldProxy<I>,
         value: Rhs,
-    ) -> Expr<'rhs> {
+    ) -> Expr<'rhs, I::Origin> {
         Expr::not_equals(field.into(), value.into_value().into())
     }
 }
@@ -47,28 +47,28 @@ where
     fn field_less_than<I: proxy::FieldProxyImpl>(
         field: proxy::FieldProxy<I>,
         value: Rhs,
-    ) -> Expr<'rhs> {
+    ) -> Expr<'rhs, I::Origin> {
         Expr::less_than(field.into(), value.into_value().into())
     }
 
     fn field_less_equals<I: proxy::FieldProxyImpl>(
         field: proxy::FieldProxy<I>,
         value: Rhs,
-    ) -> Expr<'rhs> {
+    ) -> Expr<'rhs, I::Origin> {
         Expr::less_equals(field.into(), value.into_value().into())
     }
 
     fn field_greater_than<I: proxy::FieldProxyImpl>(
         field: proxy::FieldProxy<I>,
         value: Rhs,
-    ) -> Expr<'rhs> {
+    ) -> Expr<'rhs, I::Origin> {
         Expr::greater_than(field.into(), value.into_value().into())
     }
 
     fn field_greater_equals<I: proxy::FieldProxyImpl>(
         field: proxy::FieldProxy<I>,
         value: Rhs,
-    ) -> Expr<'rhs> {
+    ) -> Expr<'rhs, I::Origin> {
         Expr::greater_equals(field.into(), value.into_value().into())
     }
 }
@@ -82,14 +82,17 @@ where
     Rhs: IntoValue<'rhs>,
     T: SimpleFieldLike<Rhs> + FieldType,
 {
-    fn field_like<I: proxy::FieldProxyImpl>(field: proxy::FieldProxy<I>, value: Rhs) -> Expr<'rhs> {
+    fn field_like<I: proxy::FieldProxyImpl>(
+        field: proxy::FieldProxy<I>,
+        value: Rhs,
+    ) -> Expr<'rhs, I::Origin> {
         Expr::like(field.into(), value.into_value().into())
     }
 
     fn field_not_like<I: proxy::FieldProxyImpl>(
         field: proxy::FieldProxy<I>,
         value: Rhs,
-    ) -> Expr<'rhs> {
+    ) -> Expr<'rhs, I::Origin> {
         Expr::not_like(field.into(), value.into_value().into())
     }
 }
@@ -104,7 +107,10 @@ where
     Rhs::Item: IntoValue<'rhs>,
     T: SimpleFieldIn<Rhs::Item> + FieldType,
 {
-    fn field_in<I: proxy::FieldProxyImpl>(field: proxy::FieldProxy<I>, value: Rhs) -> Expr<'rhs> {
+    fn field_in<I: proxy::FieldProxyImpl>(
+        field: proxy::FieldProxy<I>,
+        value: Rhs,
+    ) -> Expr<'rhs, I::Origin> {
         let args = value
             .into_iter()
             .map(|x| Expr::equals(field.into(), x.into_value().into()));
@@ -114,7 +120,7 @@ where
     fn field_not_in<I: proxy::FieldProxyImpl>(
         field: proxy::FieldProxy<I>,
         value: Rhs,
-    ) -> Expr<'rhs> {
+    ) -> Expr<'rhs, I::Origin> {
         let args = value
             .into_iter()
             .map(|x| Expr::not_equals(field.into(), x.into_value().into()));
@@ -136,14 +142,14 @@ where
     fn field_ilike<I: proxy::FieldProxyImpl>(
         field: proxy::FieldProxy<I>,
         value: Rhs,
-    ) -> Expr<'rhs> {
+    ) -> Expr<'rhs, I::Origin> {
         Expr::ilike(field.into(), value.into_value().into())
     }
 
     fn field_not_ilike<I: proxy::FieldProxyImpl>(
         field: proxy::FieldProxy<I>,
         value: Rhs,
-    ) -> Expr<'rhs> {
+    ) -> Expr<'rhs, I::Origin> {
         Expr::not_ilike(field.into(), value.into_value().into())
     }
 }

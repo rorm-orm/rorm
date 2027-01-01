@@ -1,5 +1,7 @@
 //! SQL expressions
 
+use std::marker::PhantomData;
+
 pub use rorm_db::sql::expr::BinaryOperator;
 use rorm_db::sql::expr::ExprBinary;
 use rorm_db::sql::expr::ExprLeaf;
@@ -26,20 +28,34 @@ mod sql {
 }
 
 /// An SQL expression tree
-#[derive(Clone)]
-pub struct Expr<'a> {
+pub struct Expr<'a, Origin> {
     sql: sql::Expr<'a>,
+    origin: PhantomData<Origin>,
 }
 
-impl<'a> Expr<'a> {
+// SAFETY: sql::Expr is the only actual runtime data
+unsafe impl<'a, O> Send for Expr<'a, O> where sql::Expr<'a>: Send {}
+
+impl<'a, Origin> Clone for Expr<'a, Origin> {
+    fn clone(&self) -> Self {
+        Self {
+            sql: self.sql.clone(),
+            origin: PhantomData,
+        }
+    }
+}
+
+impl<'a, Origin> Expr<'a, Origin> {
     /// Constant `true` value
     pub const TRUE: Self = Self {
         sql: sql::Expr::Leaf(ColumnOrValue::Value(Value::Bool(true))),
+        origin: PhantomData,
     };
 
     /// Constant `false` value
     pub const FALSE: Self = Self {
         sql: sql::Expr::Leaf(ColumnOrValue::Value(Value::Bool(false))),
+        origin: PhantomData,
     };
 
     /// `{self} IS NULL`
@@ -127,6 +143,7 @@ impl<'a> Expr<'a> {
                 op,
                 arg: Box::new(self.sql),
             }),
+            origin: PhantomData,
         }
     }
 
@@ -137,6 +154,7 @@ impl<'a> Expr<'a> {
                 op,
                 args: Box::new([self.sql, other.sql]),
             }),
+            origin: PhantomData,
         }
     }
 
@@ -147,6 +165,7 @@ impl<'a> Expr<'a> {
                 op,
                 args: Box::new([self.sql, fst_other.sql, snd_other.sql]),
             }),
+            origin: PhantomData,
         }
     }
 
@@ -158,6 +177,7 @@ impl<'a> Expr<'a> {
         } else {
             Some(Self {
                 sql: sql::Expr::Nary(ExprNary { op, args }),
+                origin: PhantomData,
             })
         }
     }
@@ -225,31 +245,50 @@ impl<'a> Expr<'a> {
                 column,
                 table_alias,
             ))),
+            origin: PhantomData,
         }
     }
 
     /// Constructs an MCF's unprepared columns
-    pub(crate) fn mcf_columns<I: FieldProxyImpl>(
-        _field: FieldProxy<I>,
-    ) -> impl Iterator<Item = Self> {
+    pub(crate) fn mcf_columns<I>(_field: FieldProxy<I>) -> impl Iterator<Item = Self>
+    where
+        I: FieldProxyImpl<Origin = Origin>,
+    {
         I::Field::EFFECTIVE_NAMES.into_iter().map(|x| Self {
             sql: sql::Expr::Leaf(ColumnOrValue::Column(ExprColumn::unprepared::<I::Path>(x))),
+            origin: PhantomData,
         })
+    }
+
+    pub(crate) fn set_origin<NewOrigin>(self) -> Expr<'a, NewOrigin> {
+        Expr {
+            sql: self.sql,
+            origin: PhantomData,
+        }
+    }
+
+    pub(crate) fn erase_origin(self) -> Expr<'a, ()> {
+        self.set_origin()
     }
 }
 
-impl<'a, I: FieldProxyImpl> From<FieldProxy<I>> for Expr<'a> {
+impl<'a, Origin, I> From<FieldProxy<I>> for Expr<'a, Origin>
+where
+    I: FieldProxyImpl<Origin = Origin>,
+{
     fn from(value: FieldProxy<I>) -> Self {
         Self {
             sql: sql::Expr::Leaf(value.into()),
+            origin: PhantomData,
         }
     }
 }
 
-impl<'a> From<Value<'a>> for Expr<'a> {
+impl<'a, Origin> From<Value<'a>> for Expr<'a, Origin> {
     fn from(value: Value<'a>) -> Self {
         Self {
             sql: sql::Expr::Leaf(value.into()),
+            origin: PhantomData,
         }
     }
 }
@@ -366,25 +405,25 @@ macro_rules! or {
 pub mod private {
     use crate::expr::Expr;
 
-    pub trait AndOrDispatch<'a>: Sized {
-        fn and<const N: usize>(array: [Self; N]) -> Expr<'a>;
-        fn or<const N: usize>(array: [Self; N]) -> Expr<'a>;
+    pub trait AndOrDispatch<'a, O>: Sized {
+        fn and<const N: usize>(array: [Self; N]) -> Expr<'a, O>;
+        fn or<const N: usize>(array: [Self; N]) -> Expr<'a, O>;
     }
-    impl<'a> AndOrDispatch<'a> for Expr<'a> {
-        fn and<const N: usize>(array: [Self; N]) -> Expr<'a> {
+    impl<'a, O> AndOrDispatch<'a, O> for Expr<'a, O> {
+        fn and<const N: usize>(array: [Self; N]) -> Expr<'a, O> {
             Self::and(array).expect("and! macro should ensure not empty")
         }
 
-        fn or<const N: usize>(array: [Self; N]) -> Expr<'a> {
+        fn or<const N: usize>(array: [Self; N]) -> Expr<'a, O> {
             Self::or(array).expect("or! macro should ensure not empty")
         }
     }
-    impl<'a> AndOrDispatch<'a> for Option<Expr<'a>> {
-        fn and<const N: usize>(array: [Self; N]) -> Expr<'a> {
+    impl<'a, O> AndOrDispatch<'a, O> for Option<Expr<'a, O>> {
+        fn and<const N: usize>(array: [Self; N]) -> Expr<'a, O> {
             Expr::and(array.into_iter().flatten()).unwrap_or(Expr::TRUE)
         }
 
-        fn or<const N: usize>(array: [Self; N]) -> Expr<'a> {
+        fn or<const N: usize>(array: [Self; N]) -> Expr<'a, O> {
             Expr::or(array.into_iter().flatten()).unwrap_or(Expr::FALSE)
         }
     }
@@ -400,6 +439,6 @@ mod tests {
     fn expr_sizes() {
         assert_eq!(size_of::<ExprColumn>(), 80);
         assert_eq!(size_of::<ColumnOrValue>(), 80);
-        assert_eq!(size_of::<Expr>(), 88);
+        assert_eq!(size_of::<Expr<()>>(), 88);
     }
 }

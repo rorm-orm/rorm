@@ -48,7 +48,7 @@ impl<FF: SingleColumnField> CascadingForeignModelByField<FF> {
     }
 
     /// Constructs a condition to query the associated model
-    pub fn as_condition(&self) -> Expr<'_> {
+    pub fn as_condition(&self) -> Expr<'_, FF::Model> {
         Expr::equals(
             proxy::new::<(FF, FF::Model)>().into(),
             FF::type_as_value(&self.0).into(),
@@ -56,7 +56,7 @@ impl<FF: SingleColumnField> CascadingForeignModelByField<FF> {
     }
 
     /// Constructs a condition to query the associated model
-    pub fn into_condition<'a>(self) -> Expr<'a>
+    pub fn into_condition<'a>(self) -> Expr<'a, FF::Model>
     where
         FF::Type: 'a,
     {

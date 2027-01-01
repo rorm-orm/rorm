@@ -12,6 +12,8 @@ Changes which require you to adjust existing code are marked as **Breaking**.
 - `rorm::expr::Expr`, a single type for all SQL expressions.
   It replaces the `Condition` trait and has methods to combine expressions by hand,
   e.g. `Expr::and`, `Expr::or` and `Expr::not`.
+- `Expr` (formerly `Condition`) carries the "origin" table.
+  CRUD builder check the `Expr`'s table to match.
 - Queries can use `offset` without `limit` when calling `all` or `stream`.
 - `rorm::fields::proxy::fake_type`, which lets a custom field type forward a comparison
   to another type's implementation.

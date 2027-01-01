@@ -28,7 +28,6 @@ use crate::expr::Expr;
 use crate::fields::proxy::FieldProxy;
 use crate::fields::proxy::FieldProxyImpl;
 use crate::internal::query_context::QueryContext;
-use crate::internal::relation_path::Path;
 use crate::model::Model;
 
 /// Create a SELECT query.
@@ -150,7 +149,7 @@ pub struct QueryBuilder<E, S, C, L, O> {
     condition: C,
     limit: L,
     offset: O,
-    order_by: Vec<(Expr<'static>, Ordering)>,
+    order_by: Vec<(Expr<'static, ()>, Ordering)>,
 
     distinct: bool,
     #[cfg(feature = "postgres-only")]
@@ -159,9 +158,12 @@ pub struct QueryBuilder<E, S, C, L, O> {
     locking_clause: (),
 }
 
-impl<E, S, L, O> QueryBuilder<E, S, (), L, O> {
+impl<E, S, L, O> QueryBuilder<E, S, (), L, O>
+where
+    S: Selector,
+{
     /// Adds a condition to the query
-    pub fn condition<'a>(self, condition: Expr<'a>) -> QueryBuilder<E, S, Expr<'a>, L, O> {
+    pub fn condition(self, condition: Expr<S::Model>) -> QueryBuilder<E, S, Expr<S::Model>, L, O> {
         #[rustfmt::skip]
         let QueryBuilder { executor, selector, limit, offset, order_by, distinct, locking_clause, .. } = self;
         #[rustfmt::skip]
@@ -211,10 +213,10 @@ where
     /// This will order by all columns in the order of their declaration.
     pub fn order_by<I>(mut self, field: FieldProxy<I>, order: Ordering) -> Self
     where
-        I: FieldProxyImpl<Path: Path<Origin = S::Model>>,
+        I: FieldProxyImpl<Origin = S::Model>,
     {
         self.order_by
-            .extend(Expr::mcf_columns(field).map(|x| (x, order)));
+            .extend(Expr::mcf_columns(field).map(|x| (x.erase_origin(), order)));
         self
     }
 
@@ -226,7 +228,7 @@ where
     /// This will order by all columns in the order of their declaration.
     pub fn order_asc<I>(self, field: FieldProxy<I>) -> Self
     where
-        I: FieldProxyImpl<Path: Path<Origin = S::Model>>,
+        I: FieldProxyImpl<Origin = S::Model>,
     {
         self.order_by(field, Ordering::Asc)
     }
@@ -239,7 +241,7 @@ where
     /// This will order by all columns in the order of their declaration.
     pub fn order_desc<I>(self, field: FieldProxy<I>) -> Self
     where
-        I: FieldProxyImpl<Path: Path<Origin = S::Model>>,
+        I: FieldProxyImpl<Origin = S::Model>,
     {
         self.order_by(field, Ordering::Desc)
     }
@@ -268,7 +270,7 @@ impl<'e, 'c, E, S, C, O> QueryBuilder<E, S, C, (), O>
 where
     E: Executor<'e>,
     S: Selector,
-    C: BuilderMarker<Expr<'c>>,
+    C: BuilderMarker<Expr<'c, S::Model>>,
     O: BuilderMarker<u64>,
 {
     /// Retrieve and decode exactly one matching row
@@ -295,7 +297,7 @@ impl<'e, 'c, E, S, C, L, O> QueryBuilder<E, S, C, L, O>
 where
     E: Executor<'e>,
     S: Selector,
-    C: BuilderMarker<Expr<'c>>,
+    C: BuilderMarker<Expr<'c, S::Model>>,
     L: BuilderMarker<u64> + Copy,
     O: BuilderMarker<u64>,
 {

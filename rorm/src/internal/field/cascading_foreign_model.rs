@@ -128,7 +128,7 @@ where
     FF: SingleColumnField,
     FF::Type: FieldILike<'rhs, Rhs, Any> + FieldType<Columns = Array<1>>,
 {
-    fn field_ilike<I>(field: FieldProxy<I>, value: Rhs) -> crate::expr::Expr<'rhs>
+    fn field_ilike<I>(field: FieldProxy<I>, value: Rhs) -> crate::expr::Expr<'rhs, I::Origin>
     where
         I: FieldProxyImpl<Field: Field<Type = Self>>,
     {

@@ -81,7 +81,7 @@ where
     FMF::Model: GetField<FMF>, // always true
     foreign_model::RF<FMF>: SingleColumnField,
 {
-    fn model_as_condition<BRP>(patch: &BRP) -> Expr<'_>
+    fn model_as_condition<BRP>(patch: &BRP) -> Expr<'_, FMF::Model>
     where
         BRP: Patch<Model = BRF::Model>,
         BRP: GetField<foreign_model::RF<FMF>>,

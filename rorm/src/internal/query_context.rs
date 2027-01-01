@@ -357,7 +357,7 @@ enum Select {
 struct QueryContextJoin {
     table_name: &'static str,
     join_alias: PathId,
-    join_condition: Expr<'static>,
+    join_condition: Expr<'static, ()>,
 }
 
 /// Adapter to display a number using the alphabet as digits

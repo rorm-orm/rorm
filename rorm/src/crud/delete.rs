@@ -9,7 +9,6 @@ use rorm_db::sql::delete::Delete;
 use crate::crud::selector::Selector;
 use crate::expr::Expr;
 use crate::expr::Joins;
-use crate::fields::utils::column_name::ColumnName;
 use crate::internal::field::SingleColumnField;
 use crate::internal::patch::IntoPatchCow;
 use crate::internal::patch::PatchCow;
@@ -163,39 +162,29 @@ where
     ///         .unwrap();
     /// }
     /// ```
-    pub async fn condition(self, condition: Expr<'_>) -> Result<u64, Error> {
-        delete_impl(
-            self.executor,
-            M::TABLE,
-            M::Primary::EFFECTIVE_NAME,
-            Some(condition),
-        )
-        .await
+    pub async fn condition(self, condition: Expr<'_, M>) -> Result<u64, Error> {
+        self.delete_impl(Some(condition)).await
     }
 
     /// Delete all rows
     pub async fn all(self) -> Result<u64, Error> {
-        delete_impl(self.executor, M::TABLE, M::Primary::EFFECTIVE_NAME, None).await
+        self.delete_impl(None).await
     }
-}
-async fn delete_impl<'a>(
-    db: impl Executor<'_>,
-    model: &str,
-    primary_key: ColumnName,
-    condition: Option<Expr<'a>>,
-) -> Result<u64, Error> {
-    let mut ctx = QueryContext::new();
-    let condition = condition.map(|x| x.prepare(&mut ctx));
-    let joins = ctx.take_joins();
 
-    let ast = Delete {
-        table: model.to_string(),
-        joins: (!joins.is_empty()).then(|| Joins {
-            primary_key: primary_key.to_string(),
-            tables: joins,
-        }),
-        condition,
-    };
+    async fn delete_impl<'a>(self, condition: Option<Expr<'a, M>>) -> Result<u64, Error> {
+        let mut ctx = QueryContext::new();
+        let condition = condition.map(|x| x.prepare(&mut ctx));
+        let joins = ctx.take_joins();
 
-    db.fetch_affected_rows(&ast).await
+        let ast = Delete {
+            table: M::TABLE.to_string(),
+            joins: (!joins.is_empty()).then(|| Joins {
+                primary_key: M::Primary::EFFECTIVE_NAME.to_string(),
+                tables: joins,
+            }),
+            condition,
+        };
+
+        self.executor.fetch_affected_rows(&ast).await
+    }
 }

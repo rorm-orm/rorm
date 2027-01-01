@@ -23,12 +23,12 @@ use crate::internal::field::SingleColumnField;
 /// **Read module notes, before using.**
 pub trait FieldEq<'rhs, Rhs, Any = ()>: FieldType {
     /// Compare the field to another value using `==`
-    fn field_equals<I>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>
+    fn field_equals<I>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs, I::Origin>
     where
         I: FieldProxyImpl<Field: Field<Type = Self>>;
 
     /// Compare the field to another value using `!=`
-    fn field_not_equals<I>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>
+    fn field_not_equals<I>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs, I::Origin>
     where
         I: FieldProxyImpl<Field: Field<Type = Self>>,
     {
@@ -41,22 +41,22 @@ pub trait FieldEq<'rhs, Rhs, Any = ()>: FieldType {
 /// **Read module notes, before using.**
 pub trait FieldOrd<'rhs, Rhs, Any = ()>: FieldType {
     /// Compare the field to another value using `<`
-    fn field_less_than<I>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>
+    fn field_less_than<I>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs, I::Origin>
     where
         I: FieldProxyImpl<Field: Field<Type = Self>>;
 
     /// Compare the field to another value using `<=`
-    fn field_less_equals<I>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>
+    fn field_less_equals<I>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs, I::Origin>
     where
         I: FieldProxyImpl<Field: Field<Type = Self>>;
 
     /// Compare the field to another value using `<`
-    fn field_greater_than<I>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>
+    fn field_greater_than<I>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs, I::Origin>
     where
         I: FieldProxyImpl<Field: Field<Type = Self>>;
 
     /// Compare the field to another value using `>=`
-    fn field_greater_equals<I>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>
+    fn field_greater_equals<I>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs, I::Origin>
     where
         I: FieldProxyImpl<Field: Field<Type = Self>>;
 }
@@ -66,12 +66,12 @@ pub trait FieldOrd<'rhs, Rhs, Any = ()>: FieldType {
 /// **Read module notes, before using.**
 pub trait FieldLike<'rhs, Rhs, Any = ()>: FieldType {
     /// Compare the field to another value using `LIKE`
-    fn field_like<I>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>
+    fn field_like<I>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs, I::Origin>
     where
         I: FieldProxyImpl<Field: Field<Type = Self>>;
 
     /// Compare the field to another value using `NOT LIKE`
-    fn field_not_like<I>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>
+    fn field_not_like<I>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs, I::Origin>
     where
         I: FieldProxyImpl<Field: Field<Type = Self>>,
     {
@@ -84,12 +84,12 @@ pub trait FieldLike<'rhs, Rhs, Any = ()>: FieldType {
 /// **Read module notes, before using.**
 pub trait FieldRegexp<'rhs, Rhs, Any = ()>: FieldType {
     /// Compare the field to another value using `REGEXP`
-    fn field_regexp<I>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>
+    fn field_regexp<I>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs, I::Origin>
     where
         I: FieldProxyImpl<Field: Field<Type = Self>>;
 
     /// Compare the field to another value using `NOT REGEXP`
-    fn field_not_regexp<I>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>
+    fn field_not_regexp<I>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs, I::Origin>
     where
         I: FieldProxyImpl<Field: Field<Type = Self>>,
     {
@@ -102,12 +102,12 @@ pub trait FieldRegexp<'rhs, Rhs, Any = ()>: FieldType {
 /// **Read module notes, before using.**
 pub trait FieldIn<'rhs, Rhs, Any = ()>: FieldType {
     /// Compare the field to another value using `IN`
-    fn field_in<I>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>
+    fn field_in<I>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs, I::Origin>
     where
         I: FieldProxyImpl<Field: Field<Type = Self>>;
 
     /// Compare the field to another value using `NOT IN`
-    fn field_not_in<I>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>
+    fn field_not_in<I>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs, I::Origin>
     where
         I: FieldProxyImpl<Field: Field<Type = Self>>,
     {
@@ -121,12 +121,12 @@ pub trait FieldIn<'rhs, Rhs, Any = ()>: FieldType {
 #[cfg(feature = "postgres-only")]
 pub trait FieldILike<'rhs, Rhs, Any = ()>: FieldType {
     /// Compare the field to another value using `LIKE`
-    fn field_ilike<I>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>
+    fn field_ilike<I>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs, I::Origin>
     where
         I: FieldProxyImpl<Field: Field<Type = Self>>;
 
     /// Compare the field to another value using `NOT LIKE`
-    fn field_not_ilike<I>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs>
+    fn field_not_ilike<I>(field: FieldProxy<I>, value: Rhs) -> Expr<'rhs, I::Origin>
     where
         I: FieldProxyImpl<Field: Field<Type = Self>>,
     {
@@ -142,18 +142,20 @@ where
     T: FieldEq<'rhs, T>,
     I2: FieldProxyImpl<Field: Field<Type = T> + SingleColumnField>,
 {
-    fn field_equals<I>(field: FieldProxy<I>, value: FieldProxy<I2>) -> Expr<'rhs>
+    fn field_equals<I>(field: FieldProxy<I>, value: FieldProxy<I2>) -> Expr<'rhs, I::Origin>
     where
         I: FieldProxyImpl<Field: Field<Type = Self>>,
     {
-        Expr::equals(field.into(), value.into())
+        // TODO: this is hack allows incorrect expressions
+        Expr::equals(field.into(), Expr::from(value).set_origin())
     }
 
-    fn field_not_equals<I>(field: FieldProxy<I>, value: FieldProxy<I2>) -> Expr<'rhs>
+    fn field_not_equals<I>(field: FieldProxy<I>, value: FieldProxy<I2>) -> Expr<'rhs, I::Origin>
     where
         I: FieldProxyImpl<Field: Field<Type = Self>>,
     {
-        Expr::not_equals(field.into(), value.into())
+        // TODO: this is hack allows incorrect expressions
+        Expr::not_equals(field.into(), Expr::from(value).set_origin())
     }
 }
 
@@ -173,7 +175,7 @@ macro_rules! impl_FieldOrd {
             fn field_less_than<I>(
                 field: $crate::fields::proxy::FieldProxy<I>,
                 value: $rhs,
-            ) -> $crate::expr::Expr<'rhs>
+            ) -> $crate::expr::Expr<'rhs, I::Origin>
             where
                 I: $crate::fields::proxy::FieldProxyImpl<
                     Field: $crate::internal::field::Field<Type = Self>,
@@ -189,7 +191,7 @@ macro_rules! impl_FieldOrd {
             fn field_less_equals<I>(
                 field: $crate::fields::proxy::FieldProxy<I>,
                 value: $rhs,
-            ) -> $crate::expr::Expr<'rhs>
+            ) -> $crate::expr::Expr<'rhs, I::Origin>
             where
                 I: $crate::fields::proxy::FieldProxyImpl<
                     Field: $crate::internal::field::Field<Type = Self>,
@@ -205,7 +207,7 @@ macro_rules! impl_FieldOrd {
             fn field_greater_than<I>(
                 field: $crate::fields::proxy::FieldProxy<I>,
                 value: $rhs,
-            ) -> $crate::expr::Expr<'rhs>
+            ) -> $crate::expr::Expr<'rhs, I::Origin>
             where
                 I: $crate::fields::proxy::FieldProxyImpl<
                     Field: $crate::internal::field::Field<Type = Self>,
@@ -221,7 +223,7 @@ macro_rules! impl_FieldOrd {
             fn field_greater_equals<I>(
                 field: $crate::fields::proxy::FieldProxy<I>,
                 value: $rhs,
-            ) -> $crate::expr::Expr<'rhs>
+            ) -> $crate::expr::Expr<'rhs, I::Origin>
             where
                 I: $crate::fields::proxy::FieldProxyImpl<
                     Field: $crate::internal::field::Field<Type = Self>,
@@ -243,31 +245,35 @@ where
     T: FieldOrd<'rhs, T>,
     I2: FieldProxyImpl<Field: Field<Type = T> + SingleColumnField>,
 {
-    fn field_less_than<I>(field: FieldProxy<I>, value: FieldProxy<I2>) -> Expr<'rhs>
+    fn field_less_than<I>(field: FieldProxy<I>, value: FieldProxy<I2>) -> Expr<'rhs, I::Origin>
     where
         I: FieldProxyImpl<Field: Field<Type = Self>>,
     {
-        Expr::less_than(field.into(), value.into())
+        // TODO: this is hack allows incorrect expressions
+        Expr::less_than(field.into(), Expr::from(value).set_origin())
     }
 
-    fn field_less_equals<I>(field: FieldProxy<I>, value: FieldProxy<I2>) -> Expr<'rhs>
+    fn field_less_equals<I>(field: FieldProxy<I>, value: FieldProxy<I2>) -> Expr<'rhs, I::Origin>
     where
         I: FieldProxyImpl<Field: Field<Type = Self>>,
     {
-        Expr::less_equals(field.into(), value.into())
+        // TODO: this is hack allows incorrect expressions
+        Expr::less_equals(field.into(), Expr::from(value).set_origin())
     }
 
-    fn field_greater_than<I>(field: FieldProxy<I>, value: FieldProxy<I2>) -> Expr<'rhs>
+    fn field_greater_than<I>(field: FieldProxy<I>, value: FieldProxy<I2>) -> Expr<'rhs, I::Origin>
     where
         I: FieldProxyImpl<Field: Field<Type = Self>>,
     {
-        Expr::greater_than(field.into(), value.into())
+        // TODO: this is hack allows incorrect expressions
+        Expr::greater_than(field.into(), Expr::from(value).set_origin())
     }
 
-    fn field_greater_equals<I>(field: FieldProxy<I>, value: FieldProxy<I2>) -> Expr<'rhs>
+    fn field_greater_equals<I>(field: FieldProxy<I>, value: FieldProxy<I2>) -> Expr<'rhs, I::Origin>
     where
         I: FieldProxyImpl<Field: Field<Type = Self>>,
     {
-        Expr::greater_equals(field.into(), value.into())
+        // TODO: this is hack allows incorrect expressions
+        Expr::greater_equals(field.into(), Expr::from(value).set_origin())
     }
 }

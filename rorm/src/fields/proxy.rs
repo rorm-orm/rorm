@@ -37,6 +37,7 @@ use crate::sealed;
 #[cfg(feature = "postgres-only")]
 use crate::value::Value;
 use crate::FieldType;
+use crate::Model;
 
 /// This unit struct acts as a proxy exposing a model's field (the field's declaration not its value)
 /// as a value to pass around and call methods on.
@@ -72,7 +73,7 @@ where
 
 impl<I: FieldProxyImpl> FieldProxy<I> {
     /// Checks if the column contains `None`
-    pub fn is_none<'a, T>(self) -> Expr<'a>
+    pub fn is_none<'a, T>(self) -> Expr<'a, I::Origin>
     where
         // This would have to be a trait for multi-column fields
         I::Field: SingleColumnField<Type = Option<T>>,
@@ -81,7 +82,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Checks if the column contains `Some`
-    pub fn is_some<'a, T>(self) -> Expr<'a>
+    pub fn is_some<'a, T>(self) -> Expr<'a, I::Origin>
     where
         // This would have to be a trait for multi-column fields
         I::Field: SingleColumnField<Type = Option<T>>,
@@ -90,7 +91,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Compare the field to another value using `==`
-    pub fn equals<'rhs, Rhs, Any>(self, rhs: Rhs) -> Expr<'rhs>
+    pub fn equals<'rhs, Rhs, Any>(self, rhs: Rhs) -> Expr<'rhs, I::Origin>
     where
         FieldType!(I): FieldEq<'rhs, Rhs, Any>,
     {
@@ -98,7 +99,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Compare the field to another value using `!=`
-    pub fn not_equals<'rhs, Rhs, Any>(self, rhs: Rhs) -> Expr<'rhs>
+    pub fn not_equals<'rhs, Rhs, Any>(self, rhs: Rhs) -> Expr<'rhs, I::Origin>
     where
         FieldType!(I): FieldEq<'rhs, Rhs, Any>,
     {
@@ -106,7 +107,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Check if the field's value is in a given list of values
-    pub fn r#in<'rhs, Rhs, Any>(self, rhs: Rhs) -> Expr<'rhs>
+    pub fn r#in<'rhs, Rhs, Any>(self, rhs: Rhs) -> Expr<'rhs, I::Origin>
     where
         FieldType!(I): FieldIn<'rhs, Rhs, Any>,
     {
@@ -114,7 +115,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Check if the field's value is not in a given list of values
-    pub fn not_in<'rhs, Rhs, Any>(self, rhs: Rhs) -> Expr<'rhs>
+    pub fn not_in<'rhs, Rhs, Any>(self, rhs: Rhs) -> Expr<'rhs, I::Origin>
     where
         FieldType!(I): FieldIn<'rhs, Rhs, Any>,
     {
@@ -122,7 +123,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Compare the field to another value using `<`
-    pub fn less_than<'rhs, Rhs, Any>(self, rhs: Rhs) -> Expr<'rhs>
+    pub fn less_than<'rhs, Rhs, Any>(self, rhs: Rhs) -> Expr<'rhs, I::Origin>
     where
         FieldType!(I): FieldOrd<'rhs, Rhs, Any>,
     {
@@ -130,7 +131,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Compare the field to another value using `<=`
-    pub fn less_equals<'rhs, Rhs, Any>(self, rhs: Rhs) -> Expr<'rhs>
+    pub fn less_equals<'rhs, Rhs, Any>(self, rhs: Rhs) -> Expr<'rhs, I::Origin>
     where
         FieldType!(I): FieldOrd<'rhs, Rhs, Any>,
     {
@@ -138,7 +139,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Compare the field to another value using `<`
-    pub fn greater_than<'rhs, Rhs, Any>(self, rhs: Rhs) -> Expr<'rhs>
+    pub fn greater_than<'rhs, Rhs, Any>(self, rhs: Rhs) -> Expr<'rhs, I::Origin>
     where
         FieldType!(I): FieldOrd<'rhs, Rhs, Any>,
     {
@@ -146,7 +147,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Compare the field to another value using `>=`
-    pub fn greater_equals<'rhs, Rhs, Any>(self, rhs: Rhs) -> Expr<'rhs>
+    pub fn greater_equals<'rhs, Rhs, Any>(self, rhs: Rhs) -> Expr<'rhs, I::Origin>
     where
         FieldType!(I): FieldOrd<'rhs, Rhs, Any>,
     {
@@ -154,7 +155,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Compare the field to another value using `LIKE`
-    pub fn like<'rhs, Rhs, Any>(self, rhs: Rhs) -> Expr<'rhs>
+    pub fn like<'rhs, Rhs, Any>(self, rhs: Rhs) -> Expr<'rhs, I::Origin>
     where
         FieldType!(I): FieldLike<'rhs, Rhs, Any>,
     {
@@ -162,7 +163,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Compare the field to another value using `NOT LIKE`
-    pub fn not_like<'rhs, Rhs, Any>(self, rhs: Rhs) -> Expr<'rhs>
+    pub fn not_like<'rhs, Rhs, Any>(self, rhs: Rhs) -> Expr<'rhs, I::Origin>
     where
         FieldType!(I): FieldLike<'rhs, Rhs, Any>,
     {
@@ -170,7 +171,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Uses `LIKE` to check whether the field contains the string `rhs`
-    pub fn contains<'rhs, Any>(self, rhs: &str) -> Expr<'rhs>
+    pub fn contains<'rhs, Any>(self, rhs: &str) -> Expr<'rhs, I::Origin>
     where
         FieldType!(I): FieldLike<'rhs, String, Any>,
     {
@@ -178,7 +179,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Uses `LIKE` to check whether the field starts with the string `rhs`
-    pub fn starts_with<'rhs, Any>(self, rhs: &str) -> Expr<'rhs>
+    pub fn starts_with<'rhs, Any>(self, rhs: &str) -> Expr<'rhs, I::Origin>
     where
         FieldType!(I): FieldLike<'rhs, String, Any>,
     {
@@ -186,7 +187,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Uses `LIKE` to check whether the field ends with the string `rhs`
-    pub fn ends_with<'rhs, Any>(self, rhs: &str) -> Expr<'rhs>
+    pub fn ends_with<'rhs, Any>(self, rhs: &str) -> Expr<'rhs, I::Origin>
     where
         FieldType!(I): FieldLike<'rhs, String, Any>,
     {
@@ -194,7 +195,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Compare the field to another value using `>=`
-    pub fn regexp<'rhs, Rhs: 'rhs, Any>(self, rhs: Rhs) -> Expr<'rhs>
+    pub fn regexp<'rhs, Rhs: 'rhs, Any>(self, rhs: Rhs) -> Expr<'rhs, I::Origin>
     where
         FieldType!(I): FieldRegexp<'rhs, Rhs, Any>,
     {
@@ -202,7 +203,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Compare the field to another value using `>=`
-    pub fn not_regexp<'rhs, Rhs: 'rhs, Any>(self, rhs: Rhs) -> Expr<'rhs>
+    pub fn not_regexp<'rhs, Rhs: 'rhs, Any>(self, rhs: Rhs) -> Expr<'rhs, I::Origin>
     where
         FieldType!(I): FieldRegexp<'rhs, Rhs, Any>,
     {
@@ -281,7 +282,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
 #[cfg(feature = "postgres-only")]
 impl<I: FieldProxyImpl> FieldProxy<I> {
     /// Compare the field to another value using `ILIKE`
-    pub fn like_ignore_case<'rhs, Rhs: 'rhs, Any>(self, rhs: Rhs) -> Expr<'rhs>
+    pub fn like_ignore_case<'rhs, Rhs: 'rhs, Any>(self, rhs: Rhs) -> Expr<'rhs, I::Origin>
     where
         FieldType!(I): FieldILike<'rhs, Rhs, Any>,
     {
@@ -289,7 +290,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Compare the field to another value using `NOT ILIKE`
-    pub fn not_like_ignore_case<'rhs, Rhs: 'rhs, Any>(self, rhs: Rhs) -> Expr<'rhs>
+    pub fn not_like_ignore_case<'rhs, Rhs: 'rhs, Any>(self, rhs: Rhs) -> Expr<'rhs, I::Origin>
     where
         FieldType!(I): FieldILike<'rhs, Rhs, Any>,
     {
@@ -297,7 +298,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Uses `ILIKE` to check whether the field contains the string `rhs` while ignoring case
-    pub fn contains_ignore_case<'rhs, Any>(self, rhs: &str) -> Expr<'rhs>
+    pub fn contains_ignore_case<'rhs, Any>(self, rhs: &str) -> Expr<'rhs, I::Origin>
     where
         FieldType!(I): FieldILike<'rhs, String, Any>,
     {
@@ -305,7 +306,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Uses `ILIKE` to check whether the field starts with the string `rhs` while ignoring case
-    pub fn starts_with_ignore_case<'rhs, Any>(self, rhs: &str) -> Expr<'rhs>
+    pub fn starts_with_ignore_case<'rhs, Any>(self, rhs: &str) -> Expr<'rhs, I::Origin>
     where
         FieldType!(I): FieldILike<'rhs, String, Any>,
     {
@@ -313,7 +314,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Uses `ILIKE` to check whether the field ends with the string `rhs` while ignoring case
-    pub fn ends_with_ignore_case<'rhs, Any>(self, rhs: &str) -> Expr<'rhs>
+    pub fn ends_with_ignore_case<'rhs, Any>(self, rhs: &str) -> Expr<'rhs, I::Origin>
     where
         FieldType!(I): FieldILike<'rhs, String, Any>,
     {
@@ -321,7 +322,7 @@ impl<I: FieldProxyImpl> FieldProxy<I> {
     }
 
     /// Uses `ILIKE` to check whether the field is equal to the string `rhs` while ignoring case
-    pub fn equals_ignore_case<'rhs, Any>(self, rhs: &str) -> Expr<'rhs>
+    pub fn equals_ignore_case<'rhs, Any>(self, rhs: &str) -> Expr<'rhs, I::Origin>
     where
         FieldType!(I): FieldILike<'rhs, String, Any>,
     {
@@ -336,7 +337,7 @@ where
     I::Field: Field<Type = IpNetwork>,
 {
     /// Compare the field to another value using postgresql's `<<`
-    pub fn net_contained_in(self, rhs: IpNetwork) -> Expr<'static> {
+    pub fn net_contained_in(self, rhs: IpNetwork) -> Expr<'static, I::Origin> {
         Expr::binary(
             self.into(),
             BinaryOperator::Contained,
@@ -345,7 +346,7 @@ where
     }
 
     /// Compare the field to another value using postgresql's `<<=`
-    pub fn net_contained_in_or_equals(self, rhs: IpNetwork) -> Expr<'static> {
+    pub fn net_contained_in_or_equals(self, rhs: IpNetwork) -> Expr<'static, I::Origin> {
         Expr::binary(
             self.into(),
             BinaryOperator::ContainedOrEquals,
@@ -354,7 +355,7 @@ where
     }
 
     /// Compare the field to another value using postgresql's `>>`
-    pub fn net_contains(self, rhs: IpNetwork) -> Expr<'static> {
+    pub fn net_contains(self, rhs: IpNetwork) -> Expr<'static, I::Origin> {
         Expr::binary(
             self.into(),
             BinaryOperator::Contains,
@@ -363,7 +364,7 @@ where
     }
 
     /// Compare the field to another value using postgresql's `>>=`
-    pub fn net_contains_or_equals(self, rhs: IpNetwork) -> Expr<'static> {
+    pub fn net_contains_or_equals(self, rhs: IpNetwork) -> Expr<'static, I::Origin> {
         Expr::binary(
             self.into(),
             BinaryOperator::ContainsOrEquals,
@@ -395,6 +396,9 @@ pub trait FieldProxyImpl: 'static {
 
     /// Path the field is accessed through
     type Path: Path;
+
+    /// Short-hand for [`Path::Origin`]
+    type Origin: Model;
 }
 
 impl<F, P> FieldProxyImpl for (F, P)
@@ -406,6 +410,7 @@ where
 
     type Field = F;
     type Path = P;
+    type Origin = P::Origin;
 }
 
 /// Construct a new `FieldProxy`
@@ -449,11 +454,32 @@ fn escape_like(string: &str) -> String {
 ///
 /// This can be necessary for some implementation of comparison traits
 /// which want to forward to a different implementation.
-#[allow(clippy::type_complexity)]
+#[allow(private_interfaces)]
 pub fn fake_type<T: FieldType, I: FieldProxyImpl>(
     _proxy: FieldProxy<I>,
-) -> FieldProxy<(FakeField<T, I::Field>, I::Path)> {
+) -> FieldProxy<private::FakeProxyImpl<T, I>> {
     new()
+}
+
+mod private {
+    use std::marker::PhantomData;
+
+    use crate::fields::proxy::FakeField;
+    use crate::fields::proxy::FieldProxyImpl;
+    use crate::sealed;
+    use crate::FieldType;
+
+    pub struct FakeProxyImpl<T, I> {
+        new_type: PhantomData<T>,
+        original_impl: PhantomData<I>,
+    }
+    impl<T: FieldType, I: FieldProxyImpl> FieldProxyImpl for FakeProxyImpl<T, I> {
+        sealed!(impl);
+
+        type Field = FakeField<T, I::Field>;
+        type Path = I::Path;
+        type Origin = I::Origin;
+    }
 }
 
 /// Fakes a `Field`'s `Type`

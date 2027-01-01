@@ -327,61 +327,37 @@ where
     ///         .unwrap();
     /// }
     /// ```
-    pub async fn condition(self, condition: Expr<'_>) -> Result<u64, Error> {
-        let columns: Vec<_> = self
-            .columns
-            .iter()
-            .map(|(name, value)| (name.to_string(), value.as_sql()))
-            .collect();
-        update_impl(
-            self.executor,
-            M::TABLE,
-            M::Primary::EFFECTIVE_NAME,
-            columns,
-            Some(condition),
-        )
-        .await
+    pub async fn condition(self, condition: Expr<'_, M>) -> Result<u64, Error> {
+        self.update_impl(Some(condition)).await
     }
 
     /// Update all rows
     pub async fn all(self) -> Result<u64, Error> {
-        let columns: Vec<_> = self
+        self.update_impl(None).await
+    }
+
+    async fn update_impl<'a>(self, condition: Option<Expr<'a, M>>) -> Result<u64, Error> {
+        let updates: Vec<_> = self
             .columns
             .iter()
             .map(|(name, value)| (name.to_string(), value.as_sql()))
             .collect();
-        update_impl(
-            self.executor,
-            M::TABLE,
-            M::Primary::EFFECTIVE_NAME,
-            columns,
-            None,
-        )
-        .await
+
+        let mut ctx = QueryContext::new();
+        let condition = condition.map(|x| x.prepare(&mut ctx));
+        let joins = ctx.take_joins();
+
+        let ast = Update {
+            table: M::TABLE.to_string(),
+            on_conflict: OnConflict::ABORT,
+            updates,
+            joins: (!joins.is_empty()).then(|| Joins {
+                primary_key: M::Primary::EFFECTIVE_NAME.to_string(),
+                tables: joins,
+            }),
+            condition,
+        };
+
+        self.executor.fetch_affected_rows(&ast).await
     }
-}
-
-async fn update_impl<'a>(
-    db: impl Executor<'_>,
-    model: &str,
-    primary_key: ColumnName,
-    updates: Vec<(String, rorm_db::sql::value::Value<'_>)>,
-    condition: Option<Expr<'a>>,
-) -> Result<u64, Error> {
-    let mut ctx = QueryContext::new();
-    let condition = condition.map(|x| x.prepare(&mut ctx));
-    let joins = ctx.take_joins();
-
-    let ast = Update {
-        table: model.to_string(),
-        on_conflict: OnConflict::ABORT,
-        updates,
-        joins: (!joins.is_empty()).then(|| Joins {
-            primary_key: primary_key.to_string(),
-            tables: joins,
-        }),
-        condition,
-    };
-
-    db.fetch_affected_rows(&ast).await
 }

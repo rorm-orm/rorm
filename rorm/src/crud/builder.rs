@@ -19,7 +19,7 @@ impl<T> BuilderMarker<T> for () {
     }
 }
 
-impl<'a> BuilderMarker for Expr<'a> {
+impl<'a, O> BuilderMarker for Expr<'a, O> {
     sealed!(impl);
 
     fn into_opt(self) -> Option<Self> {

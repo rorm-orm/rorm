@@ -136,7 +136,7 @@ pub trait Identifiable: Patch {
 
     /// Build a [Condition](crate::value::Condition)
     /// which only applies to this instance by comparing the primary key.
-    fn as_condition(&self) -> Expr<'_> {
+    fn as_condition(&self) -> Expr<'_, Self::Model> {
         Expr::equals(
             proxy::new::<(
                 <<Self as Patch>::Model as Model>::Primary,
