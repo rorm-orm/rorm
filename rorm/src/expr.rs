@@ -344,7 +344,7 @@ impl ExprLeaf for ColumnOrValue<'_> {
 #[macro_export]
 macro_rules! and {
     ($($expr:expr),+ $(,)?) => {
-        $crate::expr::Expr::and([$($expr),+]).expect("More than one item")
+        $crate::expr::private::AndOrDispatch::and([$($expr),+])
     };
 }
 
@@ -354,8 +354,36 @@ macro_rules! and {
 #[macro_export]
 macro_rules! or {
     ($($expr:expr),+ $(,)?) => {
-        $crate::expr::Expr::or([$($expr),+]).expect("More than one item")
+        $crate::expr::private::AndOrDispatch::or([$($expr),+])
     };
+}
+
+#[doc(hidden)]
+pub mod private {
+    use crate::expr::Expr;
+
+    pub trait AndOrDispatch<'a>: Sized {
+        fn and<const N: usize>(array: [Self; N]) -> Expr<'a>;
+        fn or<const N: usize>(array: [Self; N]) -> Expr<'a>;
+    }
+    impl<'a> AndOrDispatch<'a> for Expr<'a> {
+        fn and<const N: usize>(array: [Self; N]) -> Expr<'a> {
+            Self::and(array).expect("and! macro should ensure not empty")
+        }
+
+        fn or<const N: usize>(array: [Self; N]) -> Expr<'a> {
+            Self::or(array).expect("or! macro should ensure not empty")
+        }
+    }
+    impl<'a> AndOrDispatch<'a> for Option<Expr<'a>> {
+        fn and<const N: usize>(array: [Self; N]) -> Expr<'a> {
+            Expr::and(array.into_iter().flatten()).unwrap_or(Expr::TRUE)
+        }
+
+        fn or<const N: usize>(array: [Self; N]) -> Expr<'a> {
+            Expr::or(array.into_iter().flatten()).unwrap_or(Expr::FALSE)
+        }
+    }
 }
 
 #[cfg(test)]
